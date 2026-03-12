@@ -125,6 +125,29 @@ interface RecentEvent {
   sessionId: string;
 }
 
+type BedrockErrorCategory =
+  | 'access_denied_marketplace'
+  | 'access_denied_model'
+  | 'throttled'
+  | 'expired_token'
+  | 'transient_service'
+  | 'unknown';
+
+interface BedrockInvocationError extends Error {
+  category: BedrockErrorCategory;
+  originalError?: any;
+  modelId?: string;
+  requestId?: string;
+  retryable?: boolean;
+}
+
+interface InstructionGenerationResult {
+  text: string;
+  modelId: string;
+  attemptedModels: string[];
+  fallbackUsed: boolean;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -159,7 +182,6 @@ export class BedrockService {
     private sessionManager: SessionManagerService
   ) {
     this.initializeClient();
-    this.initializeMemoryRecordId();
     // Set up periodic cleanup of old session data (every 10 minutes)
     this.cleanupInterval = setInterval(() => {
       this.cleanupOldSessions();
@@ -170,6 +192,7 @@ export class BedrockService {
   /**
    * Initialize memory record ID from AgentCore ListMemoriesCommand.
    * This dynamically discovers the correct memory ID based on stack prefix/suffix.
+   * Requires credentials - call only after authentication.
    */
   private async initializeMemoryRecordId(): Promise<void> {
     if (this.memoryRecordId) {
@@ -177,8 +200,21 @@ export class BedrockService {
       return;
     }
 
+    const awsConfig = await this.awsConfig.getAwsConfig();
+    if (!awsConfig?.credentials) {
+      const configMemoryId = this.awsConfig.getMemoryRecordId();
+      if (configMemoryId) {
+        this.memoryRecordId = configMemoryId;
+        console.log(`📝 Using config memory record ID (no credentials yet): ${this.memoryRecordId}`);
+      }
+      return;
+    }
+
     try {
-      const controlClient = new BedrockAgentCoreControlClient({ region: this.awsConfig.getRegion() });
+      const controlClient = new BedrockAgentCoreControlClient({
+        region: awsConfig.region,
+        credentials: awsConfig.credentials
+      });
       const memoryIdPart = this.awsConfig.getStackPrefix() + 'memory' + this.awsConfig.getStackSuffix();
       
       console.log(`🔍 Searching for memory with pattern: ${memoryIdPart}`);
@@ -378,7 +414,12 @@ export class BedrockService {
         }
       });
 
-      
+      // Also trigger when user logs in (config$ may have emitted before auth)
+      this.awsConfig.user$.subscribe(user => {
+        if (user) {
+          this.setupBedrockClient();
+        }
+      });
     } catch (error) {
       //console.error('Error initializing Bedrock client:', error);
     }
@@ -386,7 +427,7 @@ export class BedrockService {
 
   private async setupBedrockClient(): Promise<void> {
     try {
-      if (this.clientInitialized && this.bedrockClient && this.agentCoreClient) {
+      if (this.clientInitialized && this.bedrockRuntimeClient && this.agentCoreClient) {
         return;
       }
 
@@ -421,11 +462,6 @@ export class BedrockService {
             }
           }
 
-          this.bedrockClient = new BedrockAgentRuntimeClient({
-            region: awsConfig.region,
-            credentials: awsConfig.credentials
-          });
-
           this.bedrockRuntimeClient = new BedrockRuntimeClient({
             region: awsConfig.region,
             credentials: awsConfig.credentials
@@ -437,7 +473,20 @@ export class BedrockService {
             requestHandler: { connectionTimeout: 10000 }
           })
 
+          // Legacy Bedrock Agent Runtime client is optional for current text/voice flows.
+          // Best-effort initialization prevents blocking AgentCore text path.
+          try {
+            this.bedrockClient = new BedrockAgentRuntimeClient({
+              region: awsConfig.region,
+              credentials: awsConfig.credentials
+            });
+          } catch (legacyClientError) {
+            console.warn('Bedrock Agent Runtime client optional init failed:', legacyClientError);
+            this.bedrockClient = null;
+          }
+
           this.clientInitialized = true;
+          await this.initializeMemoryRecordId();
           return;
 
         } catch (credentialsError) {
@@ -487,10 +536,38 @@ export class BedrockService {
 
     return new Observable<StreamEvent>(observer => {
       this.invokeAgentStreamInternal(agentType, query, observer, sessionId, attachedFiles, directMentionTarget || agentType).catch(error => {
-        //observer.error(error);
         console.error('Error invoking agent with streaming:', error);
+        observer.error(this.normalizeStreamTerminalError(error, 'invokeAgentWithStreaming'));
       });
     });
+  }
+
+  private normalizeStreamTerminalError(error: any, source: string): any {
+    const rawMessage = error?.message || error?.toString?.() || 'Unknown streaming error';
+    const errorCode = (error as any)?.name || (error as any)?.Code || (error as any)?.code || '';
+    const retryableByCode =
+      errorCode === 'InternalServerException' ||
+      errorCode === 'ThrottlingException' ||
+      errorCode === 'ServiceUnavailableException' ||
+      errorCode === 'RequestTimeoutException';
+    const retryableByMessage =
+      rawMessage.includes('InternalServerException') ||
+      rawMessage.includes('ThrottlingException') ||
+      rawMessage.includes('ServiceUnavailableException') ||
+      rawMessage.includes('RequestTimeoutException');
+    const retryable = retryableByCode || retryableByMessage;
+
+    return {
+      ...(error instanceof Error ? { name: error.name, stack: error.stack } : {}),
+      message: rawMessage,
+      originalError: error,
+      metadata: {
+        ...((error as any)?.metadata || {}),
+        retryable,
+        errorCode,
+        source
+      }
+    };
   }
 
   invokeModel(prompt: string, modelId: string = 'us.amazon.nova-pro-v1:0'): Observable<any> {
@@ -682,7 +759,7 @@ Example format:
       // Route to the specified agent type using centralized agent config
       const resolvedAgent = this.agentConfig.getAgent(directMentionTarget || agentType);
       if (!resolvedAgent) {
-
+        observer.error(new Error(`Agent not found: ${directMentionTarget || agentType}. Please ensure agent configuration is loaded.`));
         return;
       }
       // Use provided session ID or get existing/new session
@@ -707,7 +784,7 @@ Example format:
 
     catch (error) {
       console.error('Error in streaming agent invocation:', error);
-      //observer.error(error);
+      observer.error(this.normalizeStreamTerminalError(error, 'invokeAgentStreamInternal'));
     }
   }
 
@@ -726,7 +803,7 @@ Example format:
   async invokeAgent(resolvedAgent: EnrichedAgent, query: string, attachedFiles?: AttachedFile[], customSessionId?: string): Promise<any> {
     try {
       // Ensure client is set up
-      if (!this.clientInitialized || !this.bedrockClient || !this.agentCoreClient) {
+      if (!this.clientInitialized || !this.agentCoreClient) {
         await this.setupBedrockClient();
 
       }
@@ -840,7 +917,7 @@ Example format:
       }
 
       if (!this.agentCoreClient) {
-        throw new Error('Bedrock Agent Runtime client not initialized');
+        throw new Error('Bedrock AgentCore client not initialized');
       }
 
       if (!resolvedAgent.runtimeArn) {
@@ -1563,10 +1640,76 @@ Example format:
     return visualizations;
   }
 
-  // Method to invoke model directly for scenario generation using Converse API
-  async invokeLLMForScenarios(prompt: string): Promise<string> {
+  private classifyBedrockError(error: any, modelId: string): BedrockInvocationError {
+    const rawMessage = error instanceof Error ? error.message : (error as any)?.toString() || 'Unknown Bedrock error';
+    const name = (error as any)?.name || '';
+    const requestId = (error as any)?.$metadata?.requestId || (error as any)?.$response?.requestId || '';
+    const normalized = `${name} ${rawMessage}`.toLowerCase();
+    let category: BedrockErrorCategory = 'unknown';
+    let retryable = false;
+
+    if (
+      normalized.includes('expiredtokenexception') ||
+      normalized.includes('security token included in the request is expired')
+    ) {
+      category = 'expired_token';
+    } else if (
+      normalized.includes('accessdeniedexception') &&
+      (normalized.includes('aws-marketplace') ||
+        normalized.includes('viewsubscriptions') ||
+        normalized.includes('subscribe'))
+    ) {
+      category = 'access_denied_marketplace';
+    } else if (normalized.includes('accessdeniedexception')) {
+      category = 'access_denied_model';
+    } else if (
+      normalized.includes('throttlingexception') ||
+      normalized.includes('toomanyrequestsexception')
+    ) {
+      category = 'throttled';
+      retryable = true;
+    } else if (
+      normalized.includes('serviceunavailableexception') ||
+      normalized.includes('internalserverexception') ||
+      normalized.includes('requesttimeoutexception') ||
+      normalized.includes('modelnotreadyexception')
+    ) {
+      category = 'transient_service';
+      retryable = true;
+    }
+
+    let userMessage = rawMessage;
+    if (category === 'expired_token') {
+      userMessage = 'Your session has expired. Please refresh the page to sign in again.';
+    } else if (category === 'access_denied_marketplace') {
+      userMessage = 'Model access requires AWS Marketplace permissions/subscription. Falling back to another model when available.';
+    } else if (category === 'access_denied_model') {
+      userMessage = 'This model is not accessible for your current role or region. Falling back to another model when available.';
+    } else if (category === 'throttled') {
+      userMessage = 'Model is temporarily throttled. Retrying with another model.';
+    } else if (category === 'transient_service') {
+      userMessage = 'Model service is temporarily unavailable. Retrying with another model.';
+    }
+
+    const classifiedError = new Error(userMessage) as BedrockInvocationError;
+    classifiedError.category = category;
+    classifiedError.originalError = error;
+    classifiedError.modelId = modelId;
+    classifiedError.requestId = requestId;
+    classifiedError.retryable = retryable;
+    (classifiedError as any).isExpiredToken = category === 'expired_token';
+    return classifiedError;
+  }
+
+  private async invokeClaudeModel(
+    modelId: string,
+    prompt: string,
+    maxTokens: number,
+    contextLabel: string,
+    temperature: number = 0.7,
+    topP: number = 0.9
+  ): Promise<string> {
     try {
-      // Ensure client is set up
       if (!this.clientInitialized || !this.bedrockRuntimeClient) {
         await this.setupBedrockClient();
       }
@@ -1575,134 +1718,102 @@ Example format:
         throw new Error('Bedrock Runtime client not initialized');
       }
 
-      // Use the Converse API for direct model interaction
       const command = new ConverseCommand({
-        modelId: `${this.awsConfig.getConfig()?.aws.region.split('-')[0]}.anthropic.claude-sonnet-4-20250514-v1:0`,
+        modelId,
         messages: [
           {
             role: 'user',
-            content: [
-              {
-                text: prompt
-              }
-            ]
+            content: [{ text: prompt }]
           }
         ],
         inferenceConfig: {
-          maxTokens: 4000,
-          temperature: 0.7,
-          topP: 0.9
+          maxTokens,
+          temperature,
+          topP
         }
       });
 
       const response = await this.bedrockRuntimeClient.send(command);
-
       if (!response.output?.message?.content) {
-        throw new Error('No content received from LLM');
+        throw new Error(`No content received from ${contextLabel}`);
       }
 
-      // Extract the text content from the response
-      const textContent = response.output.message.content
+      return response.output.message.content
         .filter(item => item.text)
         .map(item => item.text)
         .join('\n');
-
-      return textContent;
-
     } catch (error) {
-      console.error('Error invoking LLM for scenarios:', error);
-
-      // Check for expired token specifically
-      const errorMessage = error instanceof Error ? error.message : (error as any)?.toString() || '';
-      const isExpiredToken = errorMessage.includes('ExpiredTokenException') ||
-        errorMessage.includes('The security token included in the request is expired');
-
-      if (isExpiredToken) {
-        console.error('🔑 Token expired in LLM call, user needs to refresh:', errorMessage);
-        // Create a special error that the UI can detect
-        const expiredTokenError = new Error('Your session has expired. Please refresh the page to sign in again.');
-        (expiredTokenError as any).isExpiredToken = true;
-        throw expiredTokenError;
-      }
-
-      // Provide a more helpful error message
-      const friendlyErrorMessage = error instanceof Error ? error.message : 'Unknown error';
-      console.error('❌ LLM scenario generation failed:', friendlyErrorMessage);
-
-      // Re-throw the error so the calling code can handle it appropriately
-      throw error;
+      const classifiedError = this.classifyBedrockError(error, modelId);
+      console.error(`[Bedrock:${contextLabel}]`, {
+        category: classifiedError.category,
+        modelId,
+        requestId: classifiedError.requestId,
+        errorName: (error as any)?.name || 'UnknownError',
+        errorMessage: error instanceof Error ? error.message : String(error)
+      });
+      throw classifiedError;
     }
+  }
+
+  async invokeInstructionGenerationWithFallback(prompt: string, maxTokens: number = 8000): Promise<InstructionGenerationResult> {
+    const modelPriority = this.awsConfig.getInstructionGenerationModelIds();
+    const attemptedModels: string[] = [];
+    let lastError: BedrockInvocationError | null = null;
+
+    for (const modelId of modelPriority) {
+      attemptedModels.push(modelId);
+      try {
+        const text = await this.invokeClaudeModel(modelId, prompt, maxTokens, 'instruction generation');
+        return {
+          text,
+          modelId,
+          attemptedModels,
+          fallbackUsed: attemptedModels.length > 1
+        };
+      } catch (error) {
+        const typedError = error as BedrockInvocationError;
+        lastError = typedError;
+        const canFallback =
+          typedError.category === 'access_denied_marketplace' ||
+          typedError.category === 'access_denied_model' ||
+          typedError.category === 'throttled' ||
+          typedError.category === 'transient_service';
+
+        if (!canFallback || attemptedModels.length === modelPriority.length) {
+          break;
+        }
+      }
+    }
+
+    const fallbackError = new Error(
+      'Unable to generate content with available models. Verify Bedrock model access and AWS Marketplace subscription permissions, then try again.'
+    ) as BedrockInvocationError;
+    fallbackError.category = lastError?.category || 'unknown';
+    fallbackError.originalError = lastError?.originalError || lastError;
+    fallbackError.modelId = lastError?.modelId;
+    fallbackError.requestId = lastError?.requestId;
+    (fallbackError as any).attemptedModels = attemptedModels;
+    throw fallbackError;
+  }
+
+  // Method to invoke model directly for scenario generation using Converse API
+  async invokeLLMForScenarios(prompt: string): Promise<string> {
+    const modelId = `${this.awsConfig.getConfig()?.aws.region.split('-')[0]}.anthropic.claude-sonnet-4-20250514-v1:0`;
+    const textContent = await this.invokeClaudeModel(modelId, prompt, 4000, 'scenario generation', 0.7, 0.9);
+    return textContent;
   }
 
   // Method to invoke Claude Haiku for agent summaries using Converse API
   async invokeClaudeHaikuForSummary(prompt: string): Promise<string> {
-    try {
-      // Ensure client is set up
-      if (!this.clientInitialized || !this.bedrockRuntimeClient) {
-        await this.setupBedrockClient();
-      }
-
-      if (!this.bedrockRuntimeClient) {
-        throw new Error('Bedrock Runtime client not initialized');
-      }
-
-      // Use the Converse API for direct model interaction with Claude Haiku
-      const command = new ConverseCommand({
-        modelId: 'anthropic.claude-3-haiku-20240307-v1:0',
-        messages: [
-          {
-            role: 'user',
-            content: [
-              {
-                text: prompt
-              }
-            ]
-          }
-        ],
-        inferenceConfig: {
-          maxTokens: 2000,
-          temperature: 0.3,
-          topP: 0.9
-        }
-      });
-
-      const response = await this.bedrockRuntimeClient.send(command);
-
-      if (!response.output?.message?.content) {
-        throw new Error('No content received from Claude Haiku model');
-      }
-
-      // Extract the text content from the response
-      const textContent = response.output.message.content
-        .filter(item => item.text)
-        .map(item => item.text)
-        .join('\n');
-
-      return textContent;
-
-    } catch (error) {
-      console.error('Error invoking model for summary:', error);
-
-      // Check for expired token specifically
-      const errorMessage = error instanceof Error ? error.message : (error as any)?.toString() || '';
-      const isExpiredToken = errorMessage.includes('ExpiredTokenException') ||
-        errorMessage.includes('The security token included in the request is expired');
-
-      if (isExpiredToken) {
-        console.error('🔑 Token expired in Claude Haiku call, user needs to refresh:', errorMessage);
-        // Create a special error that the UI can detect
-        const expiredTokenError = new Error('Your session has expired. Please refresh the page to sign in again.');
-        (expiredTokenError as any).isExpiredToken = true;
-        throw expiredTokenError;
-      }
-
-      // Provide a more helpful error message
-      const friendlyErrorMessage = error instanceof Error ? error.message : 'Unknown error';
-      console.error('❌ model summary generation failed:', friendlyErrorMessage);
-
-      // Re-throw the error so the calling code can handle it appropriately
-      throw error;
-    }
+    const textContent = await this.invokeClaudeModel(
+      'anthropic.claude-3-haiku-20240307-v1:0',
+      prompt,
+      2000,
+      'summary generation',
+      0.3,
+      0.9
+    );
+    return textContent;
   }
 
   sanitizeFileNameWithHyphens(fileName) {
@@ -1720,68 +1831,15 @@ Example format:
    * @returns The generated text content
    */
   async invokeClaudeOpus(prompt: string, maxTokens: number = 8000): Promise<string> {
-    try {
-      // Ensure client is set up
-      if (!this.clientInitialized || !this.bedrockRuntimeClient) {
-        await this.setupBedrockClient();
-      }
-
-      if (!this.bedrockRuntimeClient) {
-        throw new Error('Bedrock Runtime client not initialized');
-      }
-
-      // Use the Converse API for Claude Opus 4.5
-      const command = new ConverseCommand({
-        modelId: 'us.anthropic.claude-opus-4-20250514-v1:0',
-        messages: [
-          {
-            role: 'user',
-            content: [
-              {
-                text: prompt
-              }
-            ]
-          }
-        ],
-        inferenceConfig: {
-          maxTokens: maxTokens,
-          temperature: 0.7,
-          topP: 0.9
-        }
-      });
-
-      const response = await this.bedrockRuntimeClient.send(command);
-
-      if (!response.output?.message?.content) {
-        throw new Error('No content received from Claude Opus 4.5');
-      }
-
-      // Extract the text content from the response
-      const textContent = response.output.message.content
-        .filter(item => item.text)
-        .map(item => item.text)
-        .join('\n');
-
-      return textContent;
-
-    } catch (error) {
-      console.error('Error invoking Claude Opus 4.5:', error);
-
-      // Check for expired token specifically
-      const errorMessage = error instanceof Error ? error.message : (error as any)?.toString() || '';
-      const isExpiredToken = errorMessage.includes('ExpiredTokenException') ||
-        errorMessage.includes('The security token included in the request is expired');
-
-      if (isExpiredToken) {
-        console.error('🔑 Token expired in Claude Opus call, user needs to refresh:', errorMessage);
-        const expiredTokenError = new Error('Your session has expired. Please refresh the page to sign in again.');
-        (expiredTokenError as any).isExpiredToken = true;
-        throw expiredTokenError;
-      }
-
-      // Re-throw the error so the calling code can handle it appropriately
-      throw error;
-    }
+    const textContent = await this.invokeClaudeModel(
+      'us.anthropic.claude-opus-4-20250514-v1:0',
+      prompt,
+      maxTokens,
+      'Claude Opus 4.5',
+      0.7,
+      0.9
+    );
+    return textContent;
   }
   /**
    * Invoke Claude Haiku 4.5 for visualization generation and other structured tasks.
@@ -1791,58 +1849,15 @@ Example format:
    * @returns The generated text content
    */
   async invokeClaudeHaiku(prompt: string, maxTokens: number = 8000): Promise<string> {
-    try {
-      if (!this.clientInitialized || !this.bedrockRuntimeClient) {
-        await this.setupBedrockClient();
-      }
-
-      if (!this.bedrockRuntimeClient) {
-        throw new Error('Bedrock Runtime client not initialized');
-      }
-
-      const command = new ConverseCommand({
-        modelId: 'global.anthropic.claude-haiku-4-5-20251001-v1:0',
-        messages: [
-          {
-            role: 'user',
-            content: [{ text: prompt }]
-          }
-        ],
-        inferenceConfig: {
-          maxTokens,
-          temperature: 0.5
-        }
-      });
-
-      const response = await this.bedrockRuntimeClient.send(command);
-
-      if (!response.output?.message?.content) {
-        throw new Error('No content received from Claude Haiku 4.5');
-      }
-
-      const textContent = response.output.message.content
-        .filter(item => item.text)
-        .map(item => item.text)
-        .join('\n');
-
-      return textContent;
-
-    } catch (error) {
-      console.error('Error invoking Claude Haiku 4.5:', error);
-
-      const errorMessage = error instanceof Error ? error.message : (error as any)?.toString() || '';
-      const isExpiredToken = errorMessage.includes('ExpiredTokenException') ||
-        errorMessage.includes('The security token included in the request is expired');
-
-      if (isExpiredToken) {
-        console.error('🔑 Token expired in Claude Haiku 4.5 call, user needs to refresh:', errorMessage);
-        const expiredTokenError = new Error('Your session has expired. Please refresh the page to sign in again.');
-        (expiredTokenError as any).isExpiredToken = true;
-        throw expiredTokenError;
-      }
-
-      throw error;
-    }
+    const textContent = await this.invokeClaudeModel(
+      'global.anthropic.claude-haiku-4-5-20251001-v1:0',
+      prompt,
+      maxTokens,
+      'Claude Haiku 4.5',
+      0.5,
+      0.9
+    );
+    return textContent;
   }
 
 
@@ -1913,7 +1928,7 @@ Example format:
       }
 
       if (!this.agentCoreClient) {
-        throw new Error('Bedrock Agent Runtime client not initialized');
+        throw new Error('Bedrock AgentCore client not initialized');
       }
 
       // Check if we have the required runtime ARN - retry if not available yet (race condition on first login)
@@ -2063,19 +2078,107 @@ Example format:
             const decoder = new TextDecoder();
             let accumulatedText = '';
             let responseComplete = false;
+            let pendingSseLine = '';
+            let emittedVisibleResponse = false;
+            const collectTerminalTexts = (
+              payload: any,
+              depth: number = 0,
+              visited: WeakSet<object> = new WeakSet<object>()
+            ): string[] => {
+              if (payload === null || payload === undefined || depth > 8) {
+                return [];
+              }
+              if (typeof payload === 'string') {
+                return payload.trim() ? [payload.trim()] : [];
+              }
+              if (Array.isArray(payload)) {
+                return payload.flatMap(item => collectTerminalTexts(item, depth + 1, visited));
+              }
+              if (typeof payload === 'object') {
+                if (visited.has(payload)) {
+                  return [];
+                }
+                visited.add(payload);
+                const preferredCandidates = [
+                  payload.finalResponse,
+                  payload.response,
+                  payload.output,
+                  payload.text,
+                  payload.content,
+                  payload.message,
+                  payload.data
+                ];
+                const preferredTexts = preferredCandidates.flatMap(item => collectTerminalTexts(item, depth + 1, visited));
+                if (preferredTexts.length > 0) {
+                  return preferredTexts;
+                }
+                // Fallback to full object traversal for nested payload shapes.
+                return Object.values(payload).flatMap(item => collectTerminalTexts(item, depth + 1, visited));
+              }
+              return [];
+            };
+            const emitFinalResponseFromPayload = (payload: any, reason: string): boolean => {
+              const terminalTexts = Array.from(new Set(collectTerminalTexts(payload)));
+              const emittedAny = terminalTexts.some((text) => {
+                if (!text) {
+                  return false;
+                }
+                observer.next({
+                  type: 'chunk',
+                  data: text,
+                  timestamp: new Date(),
+                  agentName: resolvedAgent.name || resolvedAgent.id,
+                  messageType: 'final-response',
+                  metadata: {
+                    type: 'final-response',
+                    source: 'agentcore-terminal-payload',
+                    reason
+                  }
+                });
+                emittedVisibleResponse = true;
+                return true;
+              });
+              return emittedAny;
+            };
+            const emitFinalResponseFromAccumulated = (reason: string): boolean => {
+              const finalText = accumulatedText.trim();
+              if (!finalText || emittedVisibleResponse) {
+                return false;
+              }
+              observer.next({
+                type: 'chunk',
+                data: finalText,
+                timestamp: new Date(),
+                agentName: resolvedAgent.name || resolvedAgent.id,
+                messageType: 'final-response',
+                metadata: {
+                  type: 'final-response',
+                  source: 'agentcore-accumulator',
+                  reason
+                }
+              });
+              emittedVisibleResponse = true;
+              return true;
+            };
 
             try {
               while (!responseComplete) {
                 const { done, value } = await reader.read();
-                if (done)
+                if (done && !pendingSseLine.trim()) {
                   break;
+                }
 
-                // Decode the chunk
-                const chunk = decoder.decode(value, { stream: true });
+                // Decode the chunk and carry partial SSE lines between chunks.
+                const decodedChunk = done ? '' : decoder.decode(value, { stream: true });
+                const chunk = pendingSseLine + decodedChunk;
+                pendingSseLine = '';
                 //console.log('🔍 Raw AgentCore chunk:', chunk);
 
                 // Process each line in the chunk (Server-Sent Events format)
                 const lines = chunk.split('\n');
+                if (!done && !chunk.endsWith('\n')) {
+                  pendingSseLine = lines.pop() || '';
+                }
                 for (const line of lines) {
 
                   if (line.trim().startsWith('data: ')) {
@@ -2166,16 +2269,14 @@ Example format:
                           console.log('🏁 AgentCore content block stopped');
                         }
                         // Handle messageStop event
-                        else if (strandsEvent.messageStop || eventData.data.finalResponse) {
-                          //console.log('🏁 AgentCore message stopped:', strandsEvent.messageStop);
-                          // observer.next({
-                          //   type: 'trace',
-                          //   data: accumulatedText,
-                          //   timestamp: new Date(),
-                          //   agentName: resolvedAgent.name || resolvedAgent.id,
-                          //   messageType: 'final-response'
-                          // });
-                          console.log('message stop message - event.event', accumulatedText)
+                        else if (strandsEvent.messageStop || eventData.data?.finalResponse) {
+                          const emittedFromAccumulator = emitFinalResponseFromAccumulated('message-stop');
+                          if (!emittedFromAccumulator) {
+                            emitFinalResponseFromPayload(
+                              eventData.data?.finalResponse ?? strandsEvent.messageStop ?? eventData.finalResponse,
+                              'message-stop-payload'
+                            );
+                          }
                         }
                       }
                       // Handle direct message format from AgentCore (new format)
@@ -2245,6 +2346,7 @@ Example format:
                                           name: toolResult.name
                                         }
                                       });
+                                      emittedVisibleResponse = true;
                                       console.log('✅ AgentCore tool agent message emitted with toolUseId:', toolResult.toolUseId);
                                     } else {
                                       console.log('⚠️ No agent-message wrapper found in tool result');
@@ -2272,6 +2374,7 @@ Example format:
                                                 name: toolResult.name
                                               }
                                             });
+                                            emittedVisibleResponse = true;
 
                                           }
                                           else {
@@ -2280,12 +2383,14 @@ Example format:
                                         data: toolText,
                                         timestamp: new Date(),
                                         agentName: resolvedAgent.name || resolvedAgent.id,
-                                        messageType: 'streaming-chunk',
+                                        messageType: 'final-response',
                                         metadata: {
-                                          type: 'tool-result',
+                                          type: 'final-response',
+                                          source: 'tool-result-fallback',
                                           toolUseId: toolResult.toolUseId
                                         }
                                       });
+                                      emittedVisibleResponse = true;
                                       console.log('✅ AgentCore tool result processed:', toolText.substring(0, 100) + '...');
 
                                           }
@@ -2345,9 +2450,10 @@ Example format:
                                 data: text,
                                 timestamp: new Date(),
                                 agentName: resolvedAgent.name || resolvedAgent.id,
-                                messageType: 'chunk',
+                                messageType: 'final-response',
                                 metadata: { type: 'delegation', signature: contentItem }
                               });
+                              emittedVisibleResponse = true;
                               console.log('final message', message)
                               //console.log('✅ AgentCore reasoning processed (length:', fullReasoningText.length, '):', fullReasoningText.substring(0, 50) + '...');
                             }
@@ -2368,6 +2474,7 @@ Example format:
                             messageType: 'final-response',
                             metadata: { type: 'final-response' }
                           });
+                          emittedVisibleResponse = true;
                           try {
                             const agentCoreVisualizations = this.extractAgentCoreVisualizations(text);
                             console.log('🔍 Found AgentCore visualizations:', agentCoreVisualizations.length);
@@ -2440,6 +2547,14 @@ Example format:
                           messageType: 'sources-update'
                         });
                       }
+                      if (eventData.type === 'error') {
+                        observer.next({
+                          type: 'error',
+                          data: eventData.data || eventData.message || 'AgentCore stream reported an error',
+                          timestamp: new Date(),
+                          agentName: resolvedAgent.name || resolvedAgent.id
+                        });
+                      }
                       // Handle other event types that might not be wrapped in 'event'
                       if (eventData.init_event_loop || eventData.start || eventData.start_event_loop) {
                         // Initialization events - just log them
@@ -2454,7 +2569,43 @@ Example format:
                     }
                   }
                 }
+
+                // Process remaining buffered SSE line on stream end.
+                if (done && pendingSseLine.trim().startsWith('data: ')) {
+                  const trailingLine = pendingSseLine;
+                  pendingSseLine = '';
+                  if (trailingLine.trim().startsWith('data: ')) {
+                    let dataContent = trailingLine.substring(6);
+                    if (
+                      !dataContent.includes('<strands.agent.agent.Agent object') &&
+                      !dataContent.includes('event_loop_cycle_id') &&
+                      dataContent.trim().startsWith('{')
+                    ) {
+                      try {
+                        const eventData = JSON.parse(dataContent);
+                        if (eventData.message?.content?.text) {
+                          observer.next({
+                            type: 'chunk',
+                            data: eventData.message.content.text,
+                            timestamp: new Date(),
+                            agentName: resolvedAgent.name || resolvedAgent.id,
+                            messageType: 'final-response'
+                          });
+                          emittedVisibleResponse = true;
+                        } else {
+                          emitFinalResponseFromPayload(
+                            eventData.data?.finalResponse ?? eventData.finalResponse ?? eventData.response,
+                            'trailing-line-payload'
+                          );
+                        }
+                      } catch {
+                        // Ignore trailing partial/invalid JSON line on shutdown.
+                      }
+                    }
+                  }
+                }
               }
+              emitFinalResponseFromAccumulated('stream-end');
             } finally {
               reader.releaseLock();
             }
@@ -2519,7 +2670,7 @@ Example format:
                 data: responseText,
                 timestamp: new Date(),
                 agentName: resolvedAgent.name || resolvedAgent.id,
-                messageType: 'agentcore-response'
+                messageType: 'final-response'
               });
 
               // Extract visualizations using enhanced AgentCore method
@@ -2553,6 +2704,7 @@ Example format:
             data: `Stream processing error: ${streamError.message}`,
             timestamp: new Date()
           });
+          observer.error(this.normalizeStreamTerminalError(streamError, 'invokeAgentCoreStreamInternal'));
         }
       } else {
         console.warn('⚠️ No response stream from AgentCore');

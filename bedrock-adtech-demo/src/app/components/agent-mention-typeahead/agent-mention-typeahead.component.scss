@@ -32,7 +32,7 @@
 
     .header-icon {
       font-size: 18px;
-      color: #6842ff;
+      color: var(--spark-primary);
     }
 
     .header-text {
@@ -65,7 +65,7 @@
 
     &.selected {
       background: linear-gradient(135deg, rgba(104, 66, 255, 0.12) 0%, rgba(73, 23, 130, 0.12) 100%);
-      border-left: 3px solid #6842ff;
+      border-left: 3px solid var(--spark-primary);
       padding-left: 13px;
     }
 
@@ -111,7 +111,7 @@
         .team-badge {
           display: inline-block;
           background: linear-gradient(135deg, rgba(104, 66, 255, 0.1) 0%, rgba(73, 23, 130, 0.1) 100%);
-          color: #6842ff;
+          color: var(--spark-primary);
           padding: 2px 8px;
           border-radius: 12px;
           font-size: 11px;
@@ -141,7 +141,7 @@
       width: 24px;
       height: 24px;
       border-radius: 6px;
-      background: linear-gradient(135deg, #6842ff 0%, #491782 100%);
+      background: var(--spark-gradient-primary);
       color: white;
       opacity: 0;
       transform: scale(0.8);

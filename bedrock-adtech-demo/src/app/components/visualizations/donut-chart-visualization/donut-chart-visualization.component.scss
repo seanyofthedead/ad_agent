@@ -102,12 +102,12 @@
   padding: 16px;
   background: rgba(104, 66, 255, 0.05);
   border-radius: 8px;
-  border-left: 4px solid #6842ff;
+  border-left: 4px solid var(--spark-primary);
 
   h4 {
     font-size: 1rem;
     font-weight: 600;
-    color: #6842ff;
+    color: var(--spark-primary);
     margin: 0 0 12px 0;
   }
 

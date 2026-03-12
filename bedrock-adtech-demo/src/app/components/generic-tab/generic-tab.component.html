@@ -44,7 +44,7 @@
     <!-- Agent Selector Button -->
     <button class="floating-btn agent-btn" (click)="toggleAgentSelector()"
       [title]="showAgentSelector ? 'Hide Agent Selector' : 'Select Agent'"
-      [style.background-color]="getCurrentAgent()?.color || '#6842ff'" style="display: none;">
+      [style.background-color]="getCurrentAgent()?.color || '#FF6200'" style="display: none;">
       <span class="material-icons">{{ showAgentSelector ? 'close' : (getCurrentAgent()?.icon || 'smart_toy') }}</span>
     </button>
 
@@ -82,7 +82,7 @@
       <div class="current-agent-section" *ngIf="getCurrentAgent()">
         <h3>Current Agent</h3>
         <div class="current-agent-display">
-          <div class="agent-icon" [style.background-color]="getCurrentAgent()?.color || '#6842ff'">
+          <div class="agent-icon" [style.background-color]="getCurrentAgent()?.color || '#FF6200'">
             <span class="material-icons">{{ getCurrentAgent()?.icon || 'smart_toy' }}</span>
           </div>
           <div class="agent-info">

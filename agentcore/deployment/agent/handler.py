@@ -2676,15 +2676,37 @@ async def agent_invocation(payload, context):
                     event_count += 1
                     if event_count <= 3:  # Log first few events
                         _flush_log(f"🎬 AGENT_INVOCATION: Event #{event_count}, keys={list(event.keys()) if isinstance(event, dict) else type(event)}")
-                    if event.get("message") and event.get("message").get("content"):
-                        event["teamName"] = orchestrator_instance.team_name
-                        yield event
-                        # After stream completes, yield sources as a separate event
-                        if collected_sources and collected_sources != {}:
-                            _flush_log(f"📦 STREAM: Yielding sources")
-                            yield {"type": "sources", "sources": collected_sources}
+                    # Forward all meaningful stream events, not only message.content payloads.
+                    # Strands can emit data in event/message/type envelopes.
+                    if isinstance(event, dict):
+                        has_meaningful_payload = bool(
+                            event.get("event")
+                            or event.get("message")
+                            or event.get("type")
+                            or event.get("data")
+                        )
+                        if has_meaningful_payload:
+                            event["teamName"] = orchestrator_instance.team_name
+                            yield event
+                            events_yielded = True
+                        else:
+                            if event_count <= 3:
+                                _flush_log("⚠️ STREAM: Ignoring empty dict event with no payload fields")
+                    else:
+                        # Defensive: preserve non-dict stream output as text chunks.
+                        yield {"type": "chunk", "messageType": "final-response", "data": str(event)}
+                        events_yielded = True
                 
                 _flush_log(f"✅ STREAM: Completed with {event_count} events")
+                if collected_sources and collected_sources != {}:
+                    _flush_log("📦 STREAM: Yielding sources")
+                    yield {"type": "sources", "sources": collected_sources}
+                if not events_yielded:
+                    _flush_log("⚠️ STREAM: No renderable events yielded to client", "WARNING")
+                    yield {
+                        "type": "error",
+                        "message": "No renderable response events were produced by the agent stream."
+                    }
                 
             except Exception as e:
                 _flush_log(f"❌ STREAM: Streaming failed: {e}", "ERROR")

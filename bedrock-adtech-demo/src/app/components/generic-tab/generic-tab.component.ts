@@ -185,10 +185,31 @@ export class GenericTabComponent implements OnInit, OnDestroy, AfterViewInit {
 
     // Filter agents based on tab configuration
     if (this.tabConfig.availableAgents && this.tabConfig.availableAgents.length > 0) {
-      // Use tab-specific filtered agents for better UX
-      this.availableAgents = this.tabConfig.availableAgents.map(agentType =>
-        allAgents.find(agent => agent.agentType === agentType || agent.key === agentType)
-      ).filter(agent => agent) as any[];
+      // Use tab-specific filtered agents for better UX.
+      // Some legacy configs may provide objects instead of plain strings.
+      const configuredIdentifiers = (this.tabConfig.availableAgents as any[])
+        .map(entry => {
+          if (typeof entry === 'string') {
+            return entry;
+          }
+          return entry?.agentType || entry?.key || entry?.name || '';
+        })
+        .map((identifier: string) => identifier.trim())
+        .filter((identifier: string) => identifier.length > 0);
+
+      this.availableAgents = configuredIdentifiers
+        .map(identifier =>
+          this.agentConfig.getAgent(identifier) ||
+          allAgents.find(agent => agent.agentType === identifier || agent.key === identifier || agent.name === identifier)
+        )
+        .filter(agent => !!agent) as any[];
+
+      if (this.availableAgents.length === 0) {
+        console.warn('[GenericTab] No configured availableAgents could be resolved', {
+          tabId: this.tabConfig.id,
+          configuredIdentifiers
+        });
+      }
     } else {
       // No filtering specified - show all agents (flexible mode)
       this.availableAgents = allAgents;

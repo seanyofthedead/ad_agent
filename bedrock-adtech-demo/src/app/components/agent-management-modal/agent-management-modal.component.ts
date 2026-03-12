@@ -189,7 +189,7 @@ export class AgentManagementModalComponent implements OnInit, OnChanges {
           tool_agent_names: agent.tool_agent_names || [],
           external_agents: agent.external_agents || [],
           agent_tools: agent.agent_tools || [],
-          color: agent.color || this.configuredColors[agent.agent_name] || '#6842ff',
+          color: agent.color || this.configuredColors[agent.agent_name] || '#FF6200',
           knowledge_base: agent.knowledge_base || knowledgeBases[agent.agent_name] || ''
         }));
       } else {

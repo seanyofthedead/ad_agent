@@ -140,7 +140,7 @@ export class HistogramVisualizationComponent implements OnInit, AfterViewInit, O
 
   // Agent color palette
   private colors = {
-    primary: '#6842ff',
+    primary: '#FF6200',
     secondary: '#ff6200',
     tertiary: '#c300e0',
     quaternary: '#007e94',

@@ -780,8 +780,8 @@ export class AgentConfigService implements OnInit {
       }
     }
     if (agentResult) return agentResult
-    console.log("Could not match identifier: " + agentName);
-    return this.enrichedAgents$.value[0];
+    console.warn("Could not match identifier: " + agentName);
+    return null;
   }
 
 

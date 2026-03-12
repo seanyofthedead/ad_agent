@@ -19,7 +19,7 @@ export const SAMPLE_DATA_BY_TEMPLATE: Record<string, any> = {
     templateId: 'allocations-visualization',
     title: 'Budget Allocation Preview',
     allocations: [
-      { channel: 'Digital Video', percentage: 35, budget: 350000, color: '#6842ff' },
+      { channel: 'Digital Video', percentage: 35, budget: 350000, color: '#FF6200' },
       { channel: 'Display', percentage: 25, budget: 250000, color: '#c300e0' },
       { channel: 'Social Media', percentage: 20, budget: 200000, color: '#ff6200' },
       { channel: 'Search', percentage: 15, budget: 150000, color: '#007e94' },
@@ -31,7 +31,7 @@ export const SAMPLE_DATA_BY_TEMPLATE: Record<string, any> = {
     templateId: 'bar-chart-visualization',
     title: 'Performance Comparison',
     data: [
-      { label: 'Campaign A', value: 85, color: '#6842ff' },
+      { label: 'Campaign A', value: 85, color: '#FF6200' },
       { label: 'Campaign B', value: 72, color: '#c300e0' },
       { label: 'Campaign C', value: 91, color: '#ff6200' },
       { label: 'Campaign D', value: 68, color: '#007e94' }
@@ -76,7 +76,7 @@ export const SAMPLE_DATA_BY_TEMPLATE: Record<string, any> = {
     templateId: 'donut-chart-visualization',
     title: 'Audience Distribution',
     segments: [
-      { label: 'Ages 18-24', value: 22, color: '#6842ff' },
+      { label: 'Ages 18-24', value: 22, color: '#FF6200' },
       { label: 'Ages 25-34', value: 35, color: '#c300e0' },
       { label: 'Ages 35-44', value: 25, color: '#ff6200' },
       { label: 'Ages 45+', value: 18, color: '#007e94' }
@@ -86,7 +86,7 @@ export const SAMPLE_DATA_BY_TEMPLATE: Record<string, any> = {
     visualizationType: 'double-histogram',
     templateId: 'double-histogram-visualization',
     title: 'Before vs After Comparison',
-    series1: { label: 'Before', data: [12, 25, 38, 45, 32, 18], color: '#6842ff' },
+    series1: { label: 'Before', data: [12, 25, 38, 45, 32, 18], color: '#FF6200' },
     series2: { label: 'After', data: [18, 32, 48, 52, 41, 28], color: '#ff6200' },
     labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6']
   },

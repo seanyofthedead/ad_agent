@@ -118,7 +118,7 @@
       
       &:hover {
         background: rgba(104, 66, 255, 0.1);
-        color: #6842ff;
+        color: var(--spark-primary);
         transform: scale(1.05);
       }
       
@@ -238,13 +238,13 @@
     background: rgba(104, 66, 255, 0.05);
     
     .expand-indicator {
-      color: #6842ff;
+      color: var(--spark-primary);
     }
   }
   
   .section-icon {
     font-size: 18px;
-    color: #6842ff;
+    color: var(--spark-primary);
     opacity: 0.8;
   }
   

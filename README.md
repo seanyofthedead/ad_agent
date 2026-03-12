@@ -170,6 +170,7 @@ This deployment requires the following AWS account setup:
 **Required AWS Services:**
 - **Amazon Bedrock AgentCore** runtime enabled in your region
 - **Amazon Bedrock Foundation Models** access (Claude Sonnet 4, Claude Sonnet 4.5, Nova Canvas)
+- **AWS Marketplace access for Bedrock provider subscriptions** when using models that require Marketplace entitlement (for example Claude Opus 4.5)
 - **Amazon Bedrock Knowledge Bases** for vector search capabilities
 - **Amazon S3** for data storage, static hosting, and generated content
 - **Amazon OpenSearch Serverless** for knowledge base vector search
@@ -192,6 +193,8 @@ The deployment user/role needs comprehensive permissions. Here's the minimum req
                 "bedrock:*",
                 "bedrock-agent:*",
                 "bedrock-agentcore:*",
+                "aws-marketplace:ViewSubscriptions",
+                "aws-marketplace:Subscribe",
                 "s3:*",
                 "opensearch:*",
                 "lambda:*",
@@ -218,6 +221,12 @@ The deployment user/role needs comprehensive permissions. Here's the minimum req
 }
 
 ```
+
+**Model entitlement checklist (required for UI prompt generation):**
+1. In Amazon Bedrock console, enable model access for the target region for all configured instruction-generation models.
+2. If using Marketplace-backed models (for example Claude Opus 4.5), ensure the deployment/admin principal can complete Marketplace subscription flow.
+3. Ensure the Cognito Identity Pool authenticated role includes both Bedrock invoke permissions and `aws-marketplace:ViewSubscriptions` / `aws-marketplace:Subscribe`.
+4. After permission or subscription updates, wait ~2 minutes for propagation before retrying in the UI.
 
 ### Service Limits
 
@@ -341,10 +350,33 @@ Ensure Docker is running. If it isn't, you can use the below commands to start i
 ### Solution deployment
 #### 5. **Deploy all components**
 
-Execute the following command with the appropriate variables:
+Use the native Linux wrapper (recommended) with the appropriate variables:
 
 ```bash
-# Deploy with required configurations. REVIEW and UPDATE the variables as needed
+# Native Linux full deploy (recommended)
+./scripts/deploy-native-linux.sh \
+  --stack-prefix agnt4ad \
+  --region us-east-1 \
+  --profile agnts4ad \
+  --demo-email user@example.com \
+  --unique-id abc123 \
+  --resume-at 1
+```
+
+You can run preflight checks (no deployment) before the full run:
+
+```bash
+./scripts/deploy-native-linux.sh \
+  --stack-prefix agnt4ad \
+  --region us-east-1 \
+  --profile agnts4ad \
+  --demo-email user@example.com \
+  --preflight-only
+```
+
+Direct invocation of `deploy-ecosystem.sh` is still supported:
+
+```bash
 ./scripts/deploy-ecosystem.sh \
   --stack-prefix agnt4ad \
   --region us-east-1 \
@@ -391,6 +423,16 @@ If you are partially through the deployment process and want to recover from an 
   --resume-at 5 \ 
   --skip-confirmations true
 ```
+
+Troubleshooting (Linux):
+- Validate AWS auth before deploy:
+  ```bash
+  aws sts get-caller-identity --profile agnts4ad --region us-east-1
+  ```
+- Ensure shell scripts use LF line endings to avoid `^M` interpreter errors:
+  ```bash
+  sed -i 's/\r$//' scripts/*.sh
+  ```
 
 **(Optional) To update an AgentCore agent in isolation**
 

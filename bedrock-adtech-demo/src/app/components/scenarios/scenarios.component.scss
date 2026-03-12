@@ -118,7 +118,7 @@
   }
 
   .card-back {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: var(--spark-gradient-primary);
     color: white;
     transform: rotateY(180deg);
     display: flex;

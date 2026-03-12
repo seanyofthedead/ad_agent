@@ -197,7 +197,7 @@ export class DonutChartVisualizationComponent implements OnInit, AfterViewInit, 
 
   // Agent color palette
   private colors = [
-    '#6842ff', // Primary purple
+    '#FF6200', // Spark primary
     '#ff6200', // Orange
     '#c300e0', // Magenta
     '#007e94', // Teal
@@ -222,7 +222,7 @@ export class DonutChartVisualizationComponent implements OnInit, AfterViewInit, 
   }
 
   getItemColor(item: DonutChartDataPoint, index: number): string {
-    return item.color || (this.data.colorScheme === 'agent-palette' ? this.colors[index % this.colors.length] : '#6842ff');
+    return item.color || (this.data.colorScheme === 'agent-palette' ? this.colors[index % this.colors.length] : '#FF6200');
   }
 
   private createDonutChart(): void {

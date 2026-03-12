@@ -39,7 +39,7 @@ export interface VisualizationMessage {
 })
 export class VisualizationCompanionPanelComponent implements OnChanges, OnDestroy {
   @Input() visibleMessage: VisualizationMessage | null = null;
-  @Input() agentColor: string = '#667eea';
+  @Input() agentColor: string = '#FF6200';
   @Input() isVisible: boolean = false;
   
   @Output() closePanel = new EventEmitter<void>();

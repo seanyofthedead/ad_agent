@@ -537,7 +537,16 @@ export class AwsConfigService implements OnInit {
       memoryRecordId: 'simmemory1234',
       creativesBucket: '',
       creativesDynamoDBTable: '',
-      uniqueId: ''
+      uniqueId: '',
+      modelPreferences: {
+        instructionGeneration: {
+          models: [
+            'us.anthropic.claude-opus-4-20250514-v1:0',
+            'us.anthropic.claude-sonnet-4-20250514-v1:0',
+            'global.anthropic.claude-haiku-4-5-20251001-v1:0'
+          ]
+        }
+      }
     };
 
     this.configSubject.next(defaultConfig);
@@ -1572,6 +1581,17 @@ export class AwsConfigService implements OnInit {
   getCreativesBucket(): string {
     const config = this.getConfig();
     return config?.creativesBucket || '';
+  }
+
+  getInstructionGenerationModelIds(): string[] {
+    const config = this.getConfig();
+    const configuredModels = config?.modelPreferences?.instructionGeneration?.models || [];
+    const defaultModels = [
+      'us.anthropic.claude-opus-4-20250514-v1:0',
+      'us.anthropic.claude-sonnet-4-20250514-v1:0',
+      'global.anthropic.claude-haiku-4-5-20251001-v1:0'
+    ];
+    return configuredModels.length ? configuredModels : defaultModels;
   }
 
   // New methods for agent mention functionality

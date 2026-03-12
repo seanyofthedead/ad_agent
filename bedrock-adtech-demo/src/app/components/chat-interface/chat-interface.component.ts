@@ -253,6 +253,8 @@ export class ChatInterfaceComponent implements OnInit, OnChanges, AfterViewCheck
     subtitle: ''
   };
   hiddenTypes: Array<string> = [];
+  private readonly DUPLICATE_MESSAGE_WINDOW_MS = 4000;
+  private readonly DUPLICATE_MESSAGE_LOOKBACK = 30;
 
   // Visibility Settings Modal
   @Input() showVisibilitySettings: boolean = false;
@@ -2557,36 +2559,51 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
   }
 
   sendMessage(agentType: EnrichedAgent | null): void {
+    const normalizedCurrentMessage = (this.currentMessage ?? '').trim();
+
     // Check for empty message
-    if (!this.currentMessage.trim() && this.attachedFiles.length === 0) {
-      console.warn('⚠️ Cannot send message: empty message');
+    if (!normalizedCurrentMessage && this.attachedFiles.length === 0) {
+      console.warn('⚠️ Cannot send message: empty message', {
+        attachedFilesCount: this.attachedFiles.length
+      });
       return;
     }
 
     // Check if already loading
     if (this.isLoading) {
-      console.warn('⚠️ Cannot send message: already loading');
+      console.warn('⚠️ Cannot send message: already loading', {
+        messagePreview: normalizedCurrentMessage.substring(0, 80)
+      });
       return; // Prevent multiple simultaneous requests
     }
     // Check if there's an agent mention in the message
-    const parsedAgent = this.agentMentionService.parseAgentMentions(this.currentMessage);
+    const parsedAgent = this.agentMentionService.parseAgentMentions(normalizedCurrentMessage);
 
     // Use mentioned agent first (highest priority from typeahead/@mention),
-    // then explicitly provided agentType, then selectedAgentForMessage, then lastAgent as fallback
-    const targetAgent = parsedAgent.mentionedAgent || agentType || this.selectedAgentForMessage || this.lastAgent;
+    // then explicitly provided agentType, then selectedAgentForMessage, then last/default agent fallbacks.
+    const targetAgent =
+      parsedAgent.mentionedAgent ||
+      agentType ||
+      this.selectedAgentForMessage ||
+      this.lastAgent ||
+      (this.tabConfig?.defaultAgent ? this.agentConfig.getAgent(this.tabConfig.defaultAgent) : null) ||
+      this.agentConfig.getDefaultAgent();
 
     // If still no agent is determined, prompt user to select one
     if (!targetAgent) {
-      this.pendingMessage = this.currentMessage;
+      this.pendingMessage = normalizedCurrentMessage;
       this.pendingAttachedFiles = [...this.attachedFiles];
       this.showAgentSelector = true;
+      console.warn('⚠️ No agent resolved for sendMessage; showing selector', {
+        pendingMessagePreview: this.pendingMessage.substring(0, 80)
+      });
       return;
     }
     else {
       console.log('✅ Sending message to agent:', targetAgent, 'isLoading:', this.isLoading);
 
       // Clean up duplicate agent mentions and keep only the last one
-      const cleanedMessage = this.removeDuplicateAgentMentions(this.currentMessage, targetAgent);
+      const cleanedMessage = this.removeDuplicateAgentMentions(normalizedCurrentMessage, targetAgent);
 
       const userMessage: Message = {
         id: `user-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -2608,7 +2625,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
       this.lastAgent = targetAgent;
 
       // Get agent response
-      this.getAgentResponse(this.currentMessage, targetAgent, this.attachedFiles);
+      this.getAgentResponse(cleanedMessage, targetAgent, this.attachedFiles);
       this.currentMessage = '';
       this.selectedAgentForMessage = targetAgent;
       this.attachedFiles = []; // Clear attached files after sending
@@ -2617,17 +2634,75 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
 
   selectScenario(scenario: ScenarioExample, index: number): void {
     this.selectedScenarioIndex = index;
-    console.log('selected scenario', scenario)
+    const scenarioQuery = typeof scenario?.query === 'string' ? scenario.query.trim() : '';
+    console.log('[ScenarioFlow] selected scenario', {
+      title: scenario?.title,
+      agentType: scenario?.agentType,
+      category: scenario?.category,
+      hasQuery: scenarioQuery.length > 0,
+      queryPreview: scenarioQuery.substring(0, 120)
+    });
     // Start flip animation
     this.safeSetTimeout(() => {
-      this.currentMessage = scenario.query;
+      if (!scenarioQuery) {
+        this.selectedScenarioIndex = null;
+        this.scenariosPanelToggle.emit();
+        this.messages = [
+          ...this.messages,
+          {
+            id: `scenario-error-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            text: 'This scenario is missing a query and could not be sent. Please try another scenario or type your prompt manually.',
+            sender: 'agent',
+            timestamp: new Date(),
+            type: 'text',
+            agentName: 'System',
+            displayName: 'System',
+            data: {
+              isThinking: false,
+              finalResponse: 'This scenario is missing a query and could not be sent. Please try another scenario or type your prompt manually.',
+              messageType: 'scenario-error'
+            }
+          }
+        ];
+        this.shouldScrollToBottom = true;
+        this.changeDetectorRef.markForCheck();
+        console.warn('[ScenarioFlow] scenario missing query; surfaced visible error', {
+          title: scenario?.title
+        });
+        return;
+      }
+
+      this.currentMessage = scenarioQuery;
       this.scenariosPanelToggle.emit(); // Close panel after selection via parent
       this.selectedScenarioIndex = null;
-      let agent = this.agentConfig.getAgent(scenario.agentType);
-      if (agent)
+
+      let agent =
+        scenario.agentObject ||
+        this.agentConfig.getAgentByAgentNameAndTeam(scenario.agentType, scenario.category) ||
+        this.agentConfig.getAgent(scenario.agentType) ||
+        this.lastAgent ||
+        (this.tabConfig?.defaultAgent ? this.agentConfig.getAgent(this.tabConfig.defaultAgent) : null) ||
+        this.agentConfig.getDefaultAgent();
+
+      console.log('[ScenarioFlow] resolved scenario agent', {
+        scenarioTitle: scenario?.title,
+        scenarioAgentType: scenario?.agentType,
+        resolvedAgentName: agent?.name ?? null,
+        resolvedAgentTeam: agent?.teamName ?? null
+      });
+
+      if (agent) {
+        this.showAgentSelector = false;
+        this.pendingMessage = '';
+        this.pendingAttachedFiles = [];
+        this.selectedAgentForMessage = agent;
         this.sendMessage(agent);
-      else if (this.lastAgent)
-        this.sendMessage(this.lastAgent)
+      } else {
+        this.pendingMessage = this.currentMessage;
+        this.pendingAttachedFiles = [];
+        this.showAgentSelector = true;
+        this.currentMessage = '';
+      }
     }, 300); // Half of the flip animation duration
   }
 
@@ -2656,7 +2731,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
     this.requestToMessageMap.clear();
 
     // Create a supervisor message to start the response sequence
-    const messageId = `${agent.name}_${agent.teamName}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const messageId = `${agent.name}_${agent.teamName ?? 'default'}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
     const message: Message = {
       id: messageId,
       text: '',
@@ -2724,6 +2799,19 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
 
       // Use custom session ID from session manager
       const customSessionId = this.getCurrentSessionId();
+      const streamStartMessageCount = this.messages.length;
+      let sawRenderableStreamMessage = false;
+      let lastRenderableStreamText = '';
+      const markRenderableMessage = (message: Message, wasAdded: boolean): void => {
+        if (!wasAdded || !this.isMessageRenderableForCompletion(message)) {
+          return;
+        }
+        sawRenderableStreamMessage = true;
+        const renderableText = ((message.text ?? '').toString().trim() || (message.data?.finalResponse ?? '').toString().trim());
+        if (renderableText) {
+          lastRenderableStreamText = renderableText;
+        }
+      };
 
       // Use streaming method for real-time feedback with custom session ID
 
@@ -2736,13 +2824,19 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
             let agentInMessage = agent;
             if (agentName != agent.name && agent.teamName) {
               let matchingAgent = this.agentConfig.getAgentByAgentNameAndTeam(agentName, agent.teamName);
-              agentInMessage = matchingAgent || agent
+              if (matchingAgent) {
+                agentInMessage = matchingAgent;
+              } else {
+                console.log(`could not find agent by name ${agentName} and team name ${agent.teamName}`);
+              }
             }
-            else
-              console.log(`could not find agent by name ${agentName} and team name ${agent.teamName}`);
             let displayName = `${agentName}`;
             let messageText = event.data;
             const messageType = event.messageType ? event.messageType : (event.type ? event.type : 'final-response');
+            const normalizedEventText = (event.data ?? '').toString().trim();
+            if (normalizedEventText && !this.isNonRenderableEventType(messageType)) {
+              lastRenderableStreamText = normalizedEventText;
+            }
             console.log(agentName + " messageType: " + messageType)
 
             // Handle different message types - create separate messages for group thread display
@@ -2800,7 +2894,8 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                   supervisorMessage.data.specialistStatus = 'pending';
                 }
 
-                this.addMessageIfNotDuplicate(supervisorMessage, agentInMessage);
+                const didAddSupervisor = this.addMessageIfNotDuplicate(supervisorMessage, agentInMessage);
+                markRenderableMessage(supervisorMessage, didAddSupervisor);
                 //this.saveMessagesToStorage();
                 //this.updateAgentParticipant(agentName, displayName);
                 this.shouldScrollToBottom = true;
@@ -2832,7 +2927,8 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                       messageType: 'visualization-data'
                     }
                   };
-                  this.addMessageIfNotDuplicate(vizMessage, agentInMessage);
+                  const didAddViz = this.addMessageIfNotDuplicate(vizMessage, agentInMessage);
+                  markRenderableMessage(vizMessage, didAddViz);
                   // Trigger change detection
                   if (!this.changeDetectionPending) {
                     this.changeDetectionPending = true;
@@ -2913,7 +3009,8 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                   };
                   console.log('response from collaborator:', event, 'originalPrompt:', originalPrompt?.substring(0, 100))
 
-                  this.addMessageIfNotDuplicate(collaboratorMessage, agentInMessage)
+                  const didAddCollaborator = this.addMessageIfNotDuplicate(collaboratorMessage, agentInMessage);
+                  markRenderableMessage(collaboratorMessage, didAddCollaborator);
 
                   // Trigger client-side visualization analysis for collaborator (agent) responses
                   if (messageText && messageText.trim()) {
@@ -2936,6 +3033,10 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
               case 'response':
                 // Always create a new message for final responses - don't update existing ones
                 messageText = this.removeLastFinalResponseText(agentName, messageText);
+                if (!messageText?.trim()) {
+                  const rawMessageText = (event.data ?? '').toString().trim();
+                  messageText = rawMessageText;
+                }
                 const finalResponseMessage: Message = {
                   id: `${agentName}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
                   text: messageText,
@@ -2950,13 +3051,12 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                     messageType: messageType
                   }
                 };
-                if (this.messages.findIndex(m => m.text == finalResponseMessage.text) == -1) {
-                  this.addMessageIfNotDuplicate(finalResponseMessage, agentInMessage);
+                const didAddFinalResponse = this.addMessageIfNotDuplicate(finalResponseMessage, agentInMessage);
+                markRenderableMessage(finalResponseMessage, didAddFinalResponse);
 
-                  // Trigger client-side visualization analysis for final-response
-                  if (messageText &&messageText.trim()) {
-                    this.triggerVisualizationAnalysis(agentName, messageText, finalResponseMessage.id);
-                  }
+                // Trigger client-side visualization analysis for final-response
+                if (messageText && messageText.trim()) {
+                  this.triggerVisualizationAnalysis(agentName, messageText, finalResponseMessage.id);
                 }
                 break;
 
@@ -2974,88 +3074,24 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                 }
                 break;
               case 'sources-update':
-                {
-                  try {
-                    console.log(messageText)
+                try {
+                  const normalizedSources = this.normalizeSourcesPayload((event as any).data ?? messageText, agentName);
+                  if (normalizedSources.length > 0) {
+                    this.attachSourcesToLatestAgentMessage(agentName, normalizedSources);
                   }
-                  catch (ex) {
-                    console.log(ex)
-                  }
+                } catch (parseError) {
+                  console.warn('Failed to process sources-update data:', parseError);
                 }
                 break;
               case 'knowledge-base-sources':
-                // Handle knowledge base sources
+                // Backward-compatible alias: normalize to the canonical sources-update path.
                 try {
-                  const sourcesData = JSON.parse(messageText);
-                  if (sourcesData.sources) {
-                    // Extract base request ID (remove -0, -1, -2 suffix)
-                    const baseRequestId = sourcesData.traceId.replace(/-\d+$/, '');
-
-                    // Add search query to sources if available
-                    const searchQuery = this.traceQueries.get(sourcesData.traceId);
-                    const sourcesWithQuery = sourcesData.sources
-                      .filter(s => s.location?.s3Location?.uri?.indexOf('visual_templates') == -1)
-                      .map((source: any) => ({
-                        ...source,
-                        searchQuery: searchQuery,
-                        traceId: sourcesData.traceId
-                      }));
-
-                    // Store individual trace sources
-                    this.knowledgeBaseSources.set(sourcesData.traceId, sourcesWithQuery);
-
-                    // Simply collect all sources for this base request ID (deduplication happens in modal)
-                    const existingSources = this.requestSources.get(baseRequestId) || [];
-                    const allSources = [...existingSources, ...sourcesWithQuery];
-                    this.requestSources.set(baseRequestId, allSources);
-
-                    // Find or track the message for this base request ID
-                    let targetMessageId = this.requestToMessageMap.get(baseRequestId);
-                    let messageIndex = -1;
-
-                    if (targetMessageId) {
-                      // Find the message by ID
-                      messageIndex = this.messages.findIndex(msg => msg.id === targetMessageId);
-                    } else {
-                      // Find the most recent agent message without sources and associate it with this request
-                      let lastAgentMessageIndex = [...this.messages].reverse().findIndex(msg =>
-                        msg.sender === 'agent' && msg.agentName === agentName &&
-                        !msg.sources && (msg.data?.messageType !== 'creative-visualization')
-                      );
-
-                      if (lastAgentMessageIndex >= 0) {
-                        messageIndex = this.messages.length - 1 - lastAgentMessageIndex;
-                        targetMessageId = this.messages[messageIndex].id;
-                        this.requestToMessageMap.set(baseRequestId, targetMessageId);
-                      }
-                    }
-
-                    if (messageIndex >= 0 && targetMessageId) {
-                      // Get existing sources object or create new one
-                      const existingSourcesObj = this.messages[messageIndex].sources || {};
-
-                      // Update sources for this agent
-                      const updatedMessage = {
-                        ...this.messages[messageIndex],
-                        sources: {
-                          ...existingSourcesObj,
-                          allSources
-                        }
-                      };
-
-                      this.messages = [
-                        ...this.messages.slice(0, messageIndex),
-                        updatedMessage,
-                        ...this.messages.slice(messageIndex + 1)
-                      ];
-                      //this.saveMessagesToStorage();
-                      this.shouldScrollToBottom = true;
-                      // Update bedrock service with current messages
-                      this.bedrockService.updateChatMessages(this.messages);
-                    }
+                  const normalizedSources = this.normalizeSourcesPayload((event as any).data ?? messageText, agentName);
+                  if (normalizedSources.length > 0) {
+                    this.attachSourcesToLatestAgentMessage(agentName, normalizedSources);
                   }
                 } catch (parseError) {
-                  console.warn('Failed to parse KB sources data:', parseError);
+                  console.warn('Failed to process knowledge-base-sources data:', parseError);
                 }
                 break;
 
@@ -3231,8 +3267,9 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
               const resolvedAgent = this.agentConfig.getAgentByAgentNameAndTeam(agentName, teamName);
               // Get metadata from the event if available
               const metadata = (event as any).metadata || {};
-              const contentType = metadata.type || 'response';
+              let contentType = metadata.type || 'response';
               let processedMessageText = messageText; // Initialize processed text
+              let outboundMessageType = 'streaming-chunk';
 
               console.log('✅ Processing AgentCore streaming chunk:', contentType, messageText.substring(0, 100) + '...');
 
@@ -3339,7 +3376,10 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                   return; // Don't create the hidden tool-result message
                 }
                 
-                messageClass = 'tool-result hidden';
+                // Treat non-visual tool text as a visible terminal response.
+                contentType = 'response';
+                outboundMessageType = 'final-response';
+                messageClass = '';
                 processedMessageText = `${processedMessageText}`;
               }
 
@@ -3356,14 +3396,15 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                   finalResponse: processedMessageText,
                   thinkingHistory: [] as string[],
                   lastTrace: '',
-                  messageType: 'streaming-chunk',
+                  messageType: outboundMessageType,
                   contentType: contentType,
                   messageClass: messageClass,
                   metadata: metadata
                 }
               };
 
-              this.addMessageIfNotDuplicate(newMessage, resolvedAgent || agent);
+              const didAddChunkMessage = this.addMessageIfNotDuplicate(newMessage, resolvedAgent || agent);
+              markRenderableMessage(newMessage, didAddChunkMessage);
 
 
             } else {
@@ -3395,6 +3436,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                 
                 this.messages = [...this.messages, visualizationMessage];
                 this.updateAgentParticipant(resolvedAgent || agent);
+                markRenderableMessage(visualizationMessage, true);
                 
                 // Track visualization for popover display
                 this.agentVisualizationService.updateAgentVisualization(
@@ -3422,7 +3464,8 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                       messageType: messageType
                     }
                   };
-                  this.addMessageIfNotDuplicate(textMessage, resolvedAgent || agent);
+                  const didAddTrailingText = this.addMessageIfNotDuplicate(textMessage, resolvedAgent || agent);
+                  markRenderableMessage(textMessage, didAddTrailingText);
                 }
                 
                 this.shouldScrollToBottom = true;
@@ -3448,7 +3491,8 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                     messageType: messageType
                   }
                 };
-                this.addMessageIfNotDuplicate(newMessage, resolvedAgent || agent);
+                const didAddFinalChunk = this.addMessageIfNotDuplicate(newMessage, resolvedAgent || agent);
+                markRenderableMessage(newMessage, didAddFinalChunk);
 
                 // Trigger client-side visualization analysis for chunk final-response
                 if (messageText &&messageText.trim()) {
@@ -3473,27 +3517,34 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
             // Handle other error types normally
             const errorMessage = event.data || 'An error occurred during streaming';
             console.warn('Streaming error:', errorMessage);
+            this.appendVisibleStreamingError(errorMessage, agent);
+            this.isLoading = false;
+            this.currentAgentResponses.clear();
+            this.changeDetectorRef.markForCheck();
           }
         },
         error: (error) => {
           console.error('Error in streaming agent response:', error);
 
-          // Check if this is a recoverable error that shouldn't stop the stream
-          const errorMessage = error?.message || error?.toString() || '';
-          const isRecoverableError = errorMessage.includes('InternalServerException') ||
-            errorMessage.includes('ThrottlingException') ||
-            errorMessage.includes('ServiceUnavailableException') ||
-            errorMessage.includes('RequestTimeoutException');
+          // Treat retryable failures as user-visible transient errors.
+          // Even when recoverable, this subscription error callback is terminal for the current stream.
+          const rawErrorMessage = error?.message || error?.toString() || '';
+          const streamMetadata = (error as any)?.metadata || {};
+          const isRecoverableError = streamMetadata.retryable === true ||
+            rawErrorMessage.includes('InternalServerException') ||
+            rawErrorMessage.includes('ThrottlingException') ||
+            rawErrorMessage.includes('ServiceUnavailableException') ||
+            rawErrorMessage.includes('RequestTimeoutException');
+          const visibleErrorText = isRecoverableError
+            ? `Temporary backend issue encountered. Please retry.\n\n${rawErrorMessage}`
+            : (rawErrorMessage || 'Unknown streaming error');
 
           if (isRecoverableError) {
-            console.warn(`⚠️ Recoverable streaming error, not terminating stream: ${errorMessage}`);
-            // Don't terminate the stream or show error message for recoverable errors
-            // The stream may continue with subsequent chunks
-            return;
+            console.warn(`⚠️ Recoverable streaming error surfaced to UI: ${rawErrorMessage}`);
+          } else {
+            console.error('💥 Fatal streaming error, terminating stream:', error);
           }
-
-          // Only handle fatal errors that should stop the stream
-          console.error('💥 Fatal streaming error, terminating stream:', error);
+          let surfacedVisibleError = false;
 
           // Update all agent messages with error
           this.currentAgentResponses.forEach((agentMessage, agentKey) => {
@@ -3502,7 +3553,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
               const currentMessage = this.messages[messageIndex];
               const errorMessage = {
                 ...currentMessage,
-                text: `I apologize, but I'm having trouble connecting to the backend service. Please ensure you are signed in and try again. If the problem persists, the agents may not be deployed yet.\n\nError: ${error instanceof Error ? error.message : 'Unknown error'}`,
+                text: `I apologize, but I'm having trouble connecting to the backend service. Please ensure you are signed in and try again. If the problem persists, the agents may not be deployed yet.\n\nError: ${visibleErrorText}`,
                 agentName: currentMessage.agentName || '',
                 data: {
                   ...currentMessage.data,
@@ -3517,15 +3568,46 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                 ...this.messages.slice(messageIndex + 1)
               ];
               this.shouldScrollToBottom = true; // Trigger auto-scroll
+              surfacedVisibleError = true;
             }
           });
+          if (!surfacedVisibleError) {
+            this.appendVisibleStreamingError(visibleErrorText, agent);
+          } else {
+            this.messagesUpdated.emit(this.messages);
+          }
           this.isLoading = false;
+          this.currentAgentResponses.clear();
+          this.changeDetectorRef.markForCheck();
         },
         complete: () => {
           console.log('🏁 [Stream] Complete - Total messages:', this.messages.length, 'Pending invocations:', this.pendingSpecialistInvocations.size);
           console.log('Messages: ',this.messages)
           console.log('🏁 [Stream] Pending invocation IDs:', Array.from(this.pendingSpecialistInvocations.keys()));
+          const streamAddedRenderableMessage = this.messages
+            .slice(streamStartMessageCount)
+            .some(m => this.isMessageRenderableForCompletion(m));
+          if (!sawRenderableStreamMessage && !streamAddedRenderableMessage) {
+            const fallbackText = lastRenderableStreamText ||
+              'I received a response event, but nothing renderable reached the chat view. Please retry.';
+            const fallbackMessage: Message = {
+              id: `stream-fallback-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+              text: fallbackText,
+              sender: 'agent',
+              timestamp: new Date(),
+              type: 'text',
+              agentName: agent?.name || 'System',
+              displayName: agent?.name || 'System',
+              data: {
+                isThinking: false,
+                finalResponse: fallbackText,
+                messageType: 'stream-complete-fallback'
+              }
+            };
+            this.addMessageIfNotDuplicate(fallbackMessage, agent);
+          }
           this.isLoading = false;
+          this.currentAgentResponses.clear();
 
           // Trigger final change detection
           this.changeDetectorRef.detectChanges();
@@ -3537,6 +3619,8 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
 
     } catch (error) {
       console.error('❌ Error starting agent response stream:', error);
+      const safeErrorText = error instanceof Error ? error.message : 'Unknown error';
+      let surfacedVisibleError = false;
 
       // Update all agent messages with error
       this.currentAgentResponses.forEach((agentMessage, agentKey) => {
@@ -3560,8 +3644,14 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
             ...this.messages.slice(messageIndex + 1)
           ];
           this.shouldScrollToBottom = true;
+          surfacedVisibleError = true;
         }
       });
+      if (!surfacedVisibleError) {
+        this.appendVisibleStreamingError(safeErrorText, agent);
+      } else {
+        this.messagesUpdated.emit(this.messages);
+      }
 
       // Ensure loading state is reset
       console.log(this.messages)
@@ -3571,44 +3661,281 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
     }
   }
   removeLastFinalResponseText(agentName: string, messageText: string): string {
-    // Find the most recent message from the same agent where the new message starts with the old message text
-    let oldMessage = this.messages
-      .filter(m => m.agentName === agentName && messageText.trim().startsWith(m.text.trim()))
-      .sort((a: any, b: any) => b.timestamp.getTime() - a.timestamp.getTime())[0]; // Sort by timestamp descending and get the first (most recent)
+    const normalizedText = (messageText ?? '').trim();
+    if (!normalizedText) {
+      return '';
+    }
+
+    // Find the most recent message from the same agent where the new message is a strict superset
+    const oldMessage = this.messages
+      .filter(m => {
+        if (m.agentName !== agentName || !m.text) {
+          return false;
+        }
+        const oldText = m.text.trim();
+        return oldText.length > 0 && normalizedText.length > oldText.length && normalizedText.startsWith(oldText);
+      })
+      .sort((a: any, b: any) => b.timestamp.getTime() - a.timestamp.getTime())[0];
 
     if (oldMessage) {
-      // Return only the new content (delta)
-      return messageText.substring(oldMessage.text.length).trim();
+      const delta = normalizedText.substring(oldMessage.text.trim().length).trim();
+      return delta.length > 0 ? delta : normalizedText;
     }
 
     // If no matching previous message found, return the full message
-    return messageText;
+    return normalizedText;
   }
-  addMessageIfNotDuplicate(newMessage: Message, agent: EnrichedAgent) {
-    var messageTextOfOlder = this.messages.find(m => newMessage.text.indexOf(m.text) >= -1 && m.text.length > 0 && (m.agent?.name == agent.name && m.agent?.teamName == m.agent?.teamName));
-    if (messageTextOfOlder) {
-      console.log('found existing message as the starting portion of this text', messageTextOfOlder)
-      newMessage.text = newMessage.text.replace(messageTextOfOlder.text, '');
+  private isNonRenderableEventType(messageType: string): boolean {
+    const normalizedType = (messageType ?? '').toString().toLowerCase();
+    return [
+      'reasoning',
+      'thinking',
+      'rationale',
+      'sources-update',
+      'knowledge-base-sources',
+      'knowledge-base-query',
+      'tool-trace',
+      'complete',
+      'error'
+    ].includes(normalizedType);
+  }
+
+  private isMessageRenderableForCompletion(message: Message): boolean {
+    if (!message || message.sender !== 'agent' || message.data?.isWelcomeMessage) {
+      return false;
     }
-    if (this.messages.findIndex(m => m.text == newMessage.text) == -1) {
-      this.messages = [...this.messages, newMessage];
-      this.updateAgentParticipant(agent);
-      //this.shouldScrollToBottom = true;
+    const messageType = (message.data?.messageType ?? message.type ?? '').toString().toLowerCase();
+    if (this.isNonRenderableEventType(messageType)) {
+      return false;
+    }
+    const text = ((message.text ?? '').toString().trim() || (message.data?.finalResponse ?? '').toString().trim());
+    if (!text) {
+      return false;
+    }
+    const messageClass = (message.data?.messageClass ?? '').toString().toLowerCase();
+    if (messageClass.includes('hidden')) {
+      return false;
+    }
+    if ((message.data?.contentType ?? '').toString().toLowerCase() === 'tool-result') {
+      return false;
+    }
+    if (message.agentName && this.visibilitySettings.hiddenAgents.indexOf(message.agentName) > -1) {
+      return false;
+    }
+    if (messageType && this.visibilitySettings.hiddenMessageTypes.includes(messageType)) {
+      return false;
+    }
+    return true;
+  }
 
-      // Use markForCheck for smooth streaming without flashing
+  addMessageIfNotDuplicate(newMessage: Message, agent: EnrichedAgent): boolean {
+    const normalizedText = (newMessage.text ?? '').trim();
+    const fallbackResponse = (newMessage.data?.finalResponse ?? '').toString().trim();
 
-      // Trigger change detection
-      if (!this.changeDetectionPending) {
-        this.changeDetectionPending = true;
-        this.safeSetTimeout(() => {
-          this.changeDetectorRef.detectChanges();
-          this.changeDetectionPending = false;
-        }, 50);
+    // Preserve visibility when payload exists but text is empty.
+    if (!normalizedText && fallbackResponse) {
+      newMessage.text = fallbackResponse;
+    } else {
+      newMessage.text = normalizedText;
+    }
+
+    const dedupeKey = this.getMessageDedupeKey(newMessage);
+    const recentMessages = this.messages.slice(-this.DUPLICATE_MESSAGE_LOOKBACK);
+    const duplicateCandidate = recentMessages.find(existing => this.isLikelyStreamDuplicate(existing, newMessage));
+    const isDuplicate = !!duplicateCandidate;
+
+    if (isDuplicate) {
+      console.log('[MessagePipeline] duplicate message suppressed', {
+        messageId: newMessage.id,
+        dedupeKey,
+        duplicateOfMessageId: duplicateCandidate?.id,
+        messageType: newMessage.data?.messageType || newMessage.type,
+        agentName: newMessage.agentName,
+        textPreview: (newMessage.text || '').substring(0, 120)
+      });
+      return false;
+    }
+
+    this.messages = [...this.messages, newMessage];
+    this.updateAgentParticipant(agent);
+
+    // Trigger change detection
+    if (!this.changeDetectionPending) {
+      this.changeDetectionPending = true;
+      this.safeSetTimeout(() => {
+        this.changeDetectorRef.detectChanges();
+        this.changeDetectionPending = false;
+      }, 50);
+    }
+    this.messagesUpdated.emit(this.messages);
+    // Update bedrock service with current messages for AgentCore sources tracking
+    this.bedrockService.updateChatMessages(this.messages);
+    return true;
+  }
+
+  private getMessageDedupeKey(message: Message): string {
+    const normalizedText = ((message.text ?? '').toString().trim() || (message.data?.finalResponse ?? '').toString().trim()).toLowerCase();
+    const agentName = (message.agentName ?? message.displayName ?? '').toLowerCase();
+    const messageType = (message.data?.messageType ?? message.type ?? 'text').toLowerCase();
+    if (messageType === 'stream-complete-fallback') {
+      return `${agentName}::${messageType}::${message.id}`;
+    }
+    return `${agentName}::${messageType}::${normalizedText}`;
+  }
+
+  private isLikelyStreamDuplicate(existingMessage: Message, incomingMessage: Message): boolean {
+    if (!existingMessage || !incomingMessage) {
+      return false;
+    }
+    if (existingMessage.sender !== 'agent' || incomingMessage.sender !== 'agent') {
+      return false;
+    }
+
+    const incomingType = (incomingMessage.data?.messageType ?? incomingMessage.type ?? 'text').toString().toLowerCase();
+    const existingType = (existingMessage.data?.messageType ?? existingMessage.type ?? 'text').toString().toLowerCase();
+    if (incomingType !== existingType) {
+      return false;
+    }
+    if (incomingType === 'stream-complete-fallback') {
+      return existingMessage.id === incomingMessage.id;
+    }
+
+    const incomingAgent = (incomingMessage.agentName ?? incomingMessage.displayName ?? '').toString().toLowerCase();
+    const existingAgent = (existingMessage.agentName ?? existingMessage.displayName ?? '').toString().toLowerCase();
+    if (incomingAgent !== existingAgent) {
+      return false;
+    }
+
+    const incomingText = ((incomingMessage.text ?? '').toString().trim() || (incomingMessage.data?.finalResponse ?? '').toString().trim()).toLowerCase();
+    const existingText = ((existingMessage.text ?? '').toString().trim() || (existingMessage.data?.finalResponse ?? '').toString().trim()).toLowerCase();
+    if (!incomingText || incomingText !== existingText) {
+      return false;
+    }
+
+    const incomingTimestamp = this.getMessageTimestampMs(incomingMessage.timestamp);
+    const existingTimestamp = this.getMessageTimestampMs(existingMessage.timestamp);
+    return Math.abs(incomingTimestamp - existingTimestamp) <= this.DUPLICATE_MESSAGE_WINDOW_MS;
+  }
+
+  private getMessageTimestampMs(timestamp: Date | string | number | undefined): number {
+    if (timestamp instanceof Date) {
+      return timestamp.getTime();
+    }
+    if (typeof timestamp === 'number') {
+      return timestamp;
+    }
+    if (typeof timestamp === 'string') {
+      const parsed = new Date(timestamp).getTime();
+      if (!Number.isNaN(parsed)) {
+        return parsed;
       }
-      this.messagesUpdated.emit(this.messages);
-      // Update bedrock service with current messages for AgentCore sources tracking
-      this.bedrockService.updateChatMessages(this.messages);
     }
+    return Date.now();
+  }
+
+  private appendVisibleStreamingError(errorText: string, agent: EnrichedAgent): void {
+    const safeText = (errorText ?? '').toString().trim() || 'An error occurred while generating the response.';
+    const visibleErrorMessage: Message = {
+      id: `stream-error-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      text: `I ran into an issue while processing this scenario.\n\n${safeText}`,
+      sender: 'agent',
+      timestamp: new Date(),
+      type: 'text',
+      agentName: agent?.name || 'System',
+      displayName: agent?.name || 'System',
+      data: {
+        isThinking: false,
+        finalResponse: `I ran into an issue while processing this scenario.\n\n${safeText}`,
+        messageType: 'stream-error-visible'
+      }
+    };
+    this.addMessageIfNotDuplicate(visibleErrorMessage, agent);
+  }
+
+  private normalizeSourcesPayload(rawPayload: any, fallbackAgentName: string): any[] {
+    let payload = rawPayload;
+    if (typeof payload === 'string') {
+      try {
+        payload = JSON.parse(payload);
+      } catch {
+        return [];
+      }
+    }
+    if (!payload) return [];
+
+    if (Array.isArray(payload)) {
+      return payload;
+    }
+
+    if (payload.sources) {
+      const nestedSources = payload.sources;
+      if (Array.isArray(nestedSources)) {
+        return nestedSources;
+      }
+      if (typeof nestedSources === 'object') {
+        return Object.entries(nestedSources).flatMap(([agentName, agentSources]) =>
+          Array.isArray(agentSources)
+            ? agentSources.map((source: any) => ({ ...source, agent: source?.agent || agentName || fallbackAgentName }))
+            : []
+        );
+      }
+    }
+
+    if (typeof payload === 'object') {
+      return Object.entries(payload).flatMap(([agentName, agentSources]) =>
+        Array.isArray(agentSources)
+          ? agentSources.map((source: any) => ({ ...source, agent: source?.agent || agentName || fallbackAgentName }))
+          : []
+      );
+    }
+
+    return [];
+  }
+
+  private attachSourcesToLatestAgentMessage(agentName: string, sources: any[]): void {
+    const filteredSources = sources.filter((source: any) =>
+      source?.location?.s3Location?.uri?.indexOf('visual_templates') === -1
+    );
+    if (filteredSources.length === 0) {
+      return;
+    }
+
+    const reverseIndex = [...this.messages].reverse().findIndex(msg =>
+      msg.sender === 'agent' &&
+      msg.agentName === agentName &&
+      msg.data?.messageType !== 'creative-visualization'
+    );
+    if (reverseIndex < 0) {
+      return;
+    }
+
+    const messageIndex = this.messages.length - 1 - reverseIndex;
+    const targetMessage = this.messages[messageIndex];
+    const existingSourcesObj = (targetMessage.sources && !Array.isArray(targetMessage.sources))
+      ? targetMessage.sources
+      : {};
+    const existingAllSources = Array.isArray((existingSourcesObj as any).allSources)
+      ? (existingSourcesObj as any).allSources
+      : [];
+    const allSources = [...existingAllSources, ...filteredSources];
+
+    const updatedMessage = {
+      ...targetMessage,
+      sources: {
+        ...existingSourcesObj,
+        allSources
+      }
+    };
+
+    this.messages = [
+      ...this.messages.slice(0, messageIndex),
+      updatedMessage,
+      ...this.messages.slice(messageIndex + 1)
+    ];
+    this.shouldScrollToBottom = true;
+    this.messagesUpdated.emit(this.messages);
+    this.bedrockService.updateChatMessages(this.messages);
+    this.changeDetectorRef.markForCheck();
   }
 
   public getKeys(obj: any): string[] {
@@ -5296,11 +5623,39 @@ ${formattedJson}
       return false;
     }
 
-    if (!message.text || message.text.length == 0)
-      return true;
+    const hasRenderableContent =
+      !!(message.text && message.text.trim().length > 0) ||
+      !!(message.data?.finalResponse && message.data.finalResponse.toString().trim().length > 0) ||
+      !!(message.data?.thinkingHistory && message.data.thinkingHistory.length > 0) ||
+      !!message.data?.visualizationAnalysis ||
+      !!(message.sources && Object.keys(message.sources).length > 0);
 
-    // Check if the next message exists and is exactly the same from the same agent
-    const nextMessage = this.messages[index + 1];
+    if (!hasRenderableContent) {
+      console.log('[MessagePipeline] message hidden: no renderable content', {
+        messageId: message.id,
+        agentName: message.agentName,
+        messageType: message.data?.messageType || message.type
+      });
+      return true;
+    }
+
+    // Never hide terminal or fallback responses even if neighboring messages are similar.
+    const criticalVisibleTypes = new Set([
+      'final-response',
+      'response',
+      'collaborator-response',
+      'stream-complete-fallback',
+      'stream-error-visible'
+    ]);
+    const currentMessageType = (message.data?.messageType || message.type || '').toString();
+    if (criticalVisibleTypes.has(currentMessageType)) {
+      return false;
+    }
+
+    // Compare using rendered ordering to avoid mismatches with sortedMessages.
+    const renderedMessages = this.sortedMessages;
+    const renderedIndex = renderedMessages.findIndex(m => m.id === message.id);
+    const nextMessage = renderedIndex >= 0 ? renderedMessages[renderedIndex + 1] : undefined;
     if (!nextMessage || nextMessage.sender !== 'agent') {
       return false;
     }

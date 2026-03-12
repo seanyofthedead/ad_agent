@@ -24,7 +24,7 @@
             transition: all 0.2s ease;
 
             &:hover {
-                border-color: #667eea;
+                border-color: var(--spark-primary);
                 box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
             }
 
@@ -84,7 +84,7 @@
         &:hover {
             transform: translateY(-2px);
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-            border-color: #667eea;
+            border-color: var(--spark-primary);
         }
 
         .segment-header {
@@ -296,7 +296,7 @@
 
                 &:before {
                     content: '•';
-                    color: #667eea;
+                    color: var(--spark-primary);
                     font-size: 1rem;
                     font-weight: bold;
                 }
@@ -321,7 +321,7 @@
 
                     &:before {
                         content: '→';
-                        color: #667eea;
+                        color: var(--spark-primary);
                         font-weight: bold;
                         margin-right: 8px;
                         font-size: 0.9rem;
@@ -329,7 +329,7 @@
 
                     &:hover {
                         background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
-                        border-color: #667eea;
+                        border-color: var(--spark-primary);
                         transform: translateX(2px);
                     }
 

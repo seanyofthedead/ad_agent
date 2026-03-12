@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_source="${BASH_SOURCE[0]}"
+if [[ "$script_source" != /* ]]; then
+  if [[ "$script_source" == */* ]]; then
+    script_source="$PWD/$script_source"
+  else
+    script_source="$(command -v "$script_source")"
+  fi
+fi
+script_dir="$(cd "$(dirname "$script_source")" && pwd)"
+repo_root="$(cd "$script_dir/../.." && pwd)"
+is_windows_msys=false
+if command -v cygpath >/dev/null 2>&1 && pwd -W >/dev/null 2>&1; then
+  is_windows_msys=true
+fi
+
+normalize_path_for_match() {
+  local candidate="$1"
+  if $is_windows_msys && ([[ "$candidate" =~ ^[A-Za-z]:[\\/].* ]] || [[ "$candidate" =~ ^\\\\ ]]); then
+    candidate="$(cygpath -u "$candidate")"
+  fi
+  printf '%s' "$candidate"
+}
+
+translated_args=()
+for arg in "$@"; do
+  arg_for_match="$(normalize_path_for_match "$arg")"
+  if [[ "$arg_for_match" == "$repo_root/"* ]]; then
+    rel_path="${arg_for_match:${#repo_root}+1}"
+    translated_args+=("/repo/${rel_path}")
+  elif [[ "$arg_for_match" == "$PWD/"* ]]; then
+    rel_path="${arg_for_match:${#PWD}+1}"
+    translated_args+=("/work/${rel_path}")
+  else
+    translated_args+=("$arg_for_match")
+  fi
+done
+
+if $is_windows_msys; then
+  host_repo_root="$(cd "$script_dir/../.." && pwd -W)"
+  host_pwd="$(pwd -W)"
+  host_aws_dir="$(cygpath -w "$HOME/.aws")"
+  host_c_root="$(cygpath -w /c)"
+  MSYS_NO_PATHCONV=1 docker run --rm \
+    -e AWS_PAGER="" \
+    -e AWS_EC2_METADATA_DISABLED="true" \
+    -v "${host_c_root}:/c" \
+    -v "${host_aws_dir}:/root/.aws" \
+    -v "${host_repo_root}:/repo" \
+    -v "${host_pwd}:/work" \
+    -w /work \
+    amazon/aws-cli "${translated_args[@]}"
+else
+  host_repo_root="$(cd "$script_dir/../.." && pwd)"
+  host_pwd="$(pwd)"
+  host_aws_dir="$HOME/.aws"
+  docker run --rm \
+    -e AWS_PAGER="" \
+    -e AWS_EC2_METADATA_DISABLED="true" \
+    -v "${host_aws_dir}:/root/.aws" \
+    -v "${host_repo_root}:/repo" \
+    -v "${host_pwd}:/work" \
+    -w /work \
+    amazon/aws-cli "${translated_args[@]}"
+fi

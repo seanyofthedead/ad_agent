@@ -41,7 +41,7 @@
     margin-bottom: 16px;
 
     .material-icons {
-      color: #6842ff;
+      color: var(--spark-primary);
       font-size: 18px;
       flex-shrink: 0;
     }
@@ -161,12 +161,12 @@
         font-size: 0.8rem;
 
         .publisher-domain {
-          color: #6842ff;
+          color: var(--spark-primary);
           font-weight: 500;
         }
 
         .publisher-name {
-          color: #6842ff;
+          color: var(--spark-primary);
           font-weight: 500;
         }
 
@@ -230,7 +230,7 @@
         }
 
         &.cpm .price-value {
-          color: #6842ff;
+          color: var(--spark-primary);
         }
       }
     }
@@ -330,7 +330,7 @@
         border: 1px solid rgba(104, 66, 255, 0.15);
 
         .domain {
-          color: #6842ff;
+          color: var(--spark-primary);
           font-weight: 500;
         }
 
@@ -376,7 +376,7 @@
           }
 
           .audience-pct {
-            color: #6842ff;
+            color: var(--spark-primary);
             font-size: 0.75rem;
             font-weight: 600;
           }
@@ -390,7 +390,7 @@
 
           .audience-fill {
             height: 100%;
-            background: linear-gradient(90deg, #7a42a9, #fda83b);
+            background: var(--spark-gradient-primary);
             border-radius: 3px;
             transition: width 0.3s ease;
           }

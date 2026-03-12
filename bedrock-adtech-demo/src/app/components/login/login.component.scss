@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(221.74% 171.49% at 113.38% -7.39%, #c300e0 0%, #6842ff 51.01%, #007e94 100%);
+  background: var(--spark-gradient-primary);
   padding: 20px;
 }
 
@@ -37,7 +37,7 @@
   left: 0;
   right: 0;
   height: 4px;
-  background: linear-gradient(135deg, #7a42a9 0%, #fda83b 100%);
+  background: var(--spark-gradient-primary);
 }
 
 .login-header {
@@ -125,7 +125,7 @@
 
 .form-group input:focus {
   outline: none;
-  border-color: #6842ff;
+  border-color: var(--spark-primary);
   box-shadow: 0 0 0 3px rgba(104, 66, 255, 0.2);
 }
 
@@ -166,7 +166,7 @@
 
 .sign-in-btn {
   width: 100%;
-  background: linear-gradient(135deg, #7a42a9 0%, #fda83b 100%);
+  background: var(--spark-gradient-primary);
   color: white;
   border: none;
   padding: 16px;
@@ -178,7 +178,7 @@
 }
 
 .sign-in-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #fda83b 0%, #7a42a9 100%);
+  background: linear-gradient(135deg, var(--spark-highlight) 0%, var(--spark-primary) 100%);
   transform: translateY(-2px);
   box-shadow: 0 10px 25px rgba(104, 66, 255, 0.3);
 }

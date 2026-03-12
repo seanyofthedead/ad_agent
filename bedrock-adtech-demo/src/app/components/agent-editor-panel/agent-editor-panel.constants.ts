@@ -52,7 +52,7 @@ export const AVAILABLE_TOOL_OPTIONS: string[] = [
 ];
 
 export const PRESET_COLORS: string[] = [
-  '#6842ff', '#491782', '#7a42a9', '#c300e0',
+  '#FF6200', '#E55A00', '#FFC675', '#C8102E',
   '#df51a9', '#be51ff', '#ff6200', '#fda83b',
   '#ffc675', '#007e94', '#22c55e', '#3b82f6',
   '#ef4444', '#f59e0b', '#8b5cf6', '#ec4899'

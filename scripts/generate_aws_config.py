@@ -1025,6 +1025,15 @@ def generate_aws_config(stack_prefix, stack_suffix, region, profile, output_file
             "creativesDynamoDBTable", ""
         ),
         "demoLogGroupName": infrastructure_config.get("demoLogGroupName", ""),
+        "modelPreferences": {
+            "instructionGeneration": {
+                "models": [
+                    "us.anthropic.claude-opus-4-20250514-v1:0",
+                    "us.anthropic.claude-sonnet-4-20250514-v1:0",
+                    "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+                ]
+            }
+        },
     }
 
     # Add agentConfigTable configuration for agent management UI (Requirements 12.1, 12.2, 12.3)
@@ -1121,7 +1130,7 @@ def main():
             output_file = args.output
 
             # Check and upgrade AWS CLI if needed before any operations
-            if not check_and_upgrade_aws_cli(profile):
+            if os.environ.get("SKIP_AWS_CLI_CHECK") != "1" and not check_and_upgrade_aws_cli(profile):
                 print("❌ AWS CLI is not functional and could not be upgraded")
                 print("Please upgrade AWS CLI manually and try again")
                 sys.exit(1)
@@ -1208,7 +1217,7 @@ def main():
             profile = args.profile
 
             # Check and upgrade AWS CLI if needed before any operations
-            if not check_and_upgrade_aws_cli(profile):
+            if os.environ.get("SKIP_AWS_CLI_CHECK") != "1" and not check_and_upgrade_aws_cli(profile):
                 print("❌ AWS CLI is not functional and could not be upgraded")
                 print("Please upgrade AWS CLI manually and try again")
                 sys.exit(1)

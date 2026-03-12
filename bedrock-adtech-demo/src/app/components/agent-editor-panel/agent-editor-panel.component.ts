@@ -135,7 +135,7 @@ export class AgentEditorPanelComponent implements OnInit, OnChanges {
       this.editingAgent.tool_agent_names = this.editingAgent.tool_agent_names || [];
       this.editingAgent.external_agents = this.editingAgent.external_agents || [];
       this.editingAgent.agent_tools = this.editingAgent.agent_tools || [];
-      this.editingAgent.color = this.editingAgent.color || '#6842ff';
+      this.editingAgent.color = this.editingAgent.color || '#FF6200';
       this.editingAgent.injectable_values = this.editingAgent.injectable_values || {};
       this.editingAgent.mcp_servers = this.editingAgent.mcp_servers || [];
       this.editingAgent.runtime_arn = this.editingAgent.runtime_arn || '';
@@ -206,7 +206,7 @@ export class AgentEditorPanelComponent implements OnInit, OnChanges {
       model_inputs: {
         default: { model_id: 'anthropic.claude-3-5-sonnet-20241022-v2:0', max_tokens: 8000, temperature: 0.3 }
       },
-      agent_tools: [], injectable_values: {}, instructions: '', color: '#6842ff',
+      agent_tools: [], injectable_values: {}, instructions: '', color: '#FF6200',
       mcp_servers: [], runtime_arn: '', knowledge_base: ''
     };
   }
@@ -702,8 +702,14 @@ export class AgentEditorPanelComponent implements OnInit, OnChanges {
       );
       this.hideGenerateInstructionsDialog();
     } catch (error: any) {
-      console.error('Error generating instructions:', error);
-      this.aiGenerationError = error.message || 'Failed to generate instructions. Please try again.';
+      console.error('Error generating instructions:', {
+        message: error?.message,
+        category: error?.category,
+        modelId: error?.modelId,
+        requestId: error?.requestId,
+        attemptedModels: error?.attemptedModels
+      });
+      this.aiGenerationError = this.getAiGenerationErrorMessage(error, 'instructions');
     } finally {
       this.isGeneratingInstructions = false;
       this.cdr.markForCheck();
@@ -742,11 +748,37 @@ export class AgentEditorPanelComponent implements OnInit, OnChanges {
       this.visualizationMappings.templates = templates;
       this.hideGenerateMappingsDialog();
     } catch (error: any) {
-      console.error('Error generating visualization mappings:', error);
-      this.aiGenerationError = error.message || 'Failed to generate visualization mappings. Please try again.';
+      console.error('Error generating visualization mappings:', {
+        message: error?.message,
+        category: error?.category,
+        modelId: error?.modelId,
+        requestId: error?.requestId,
+        attemptedModels: error?.attemptedModels
+      });
+      this.aiGenerationError = this.getAiGenerationErrorMessage(error, 'visualization mappings');
     } finally {
       this.isGeneratingMappings = false;
       this.cdr.markForCheck();
+    }
+  }
+
+  private getAiGenerationErrorMessage(error: any, operation: string): string {
+    const attemptedModels = Array.isArray(error?.attemptedModels) && error.attemptedModels.length
+      ? ` Attempted models: ${error.attemptedModels.join(', ')}.`
+      : '';
+
+    switch (error?.category) {
+      case 'access_denied_marketplace':
+        return `Unable to generate ${operation} because model subscription permissions are not enabled for this environment.${attemptedModels}`;
+      case 'access_denied_model':
+        return `Unable to generate ${operation} because your role cannot access the configured Bedrock models in this region.${attemptedModels}`;
+      case 'expired_token':
+        return 'Your session has expired. Please refresh the page and sign in again.';
+      case 'throttled':
+      case 'transient_service':
+        return `Bedrock is temporarily unavailable while generating ${operation}. Please retry in a moment.${attemptedModels}`;
+      default:
+        return error?.message || `Failed to generate ${operation}. Please try again.`;
     }
   }
 

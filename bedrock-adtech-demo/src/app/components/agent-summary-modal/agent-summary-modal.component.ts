@@ -36,7 +36,7 @@ export class AgentSummaryModalComponent implements OnInit, OnDestroy {
   
   @Input() summaryRetryCount: number = 0;
   @Input() maxSummaryRetries: number = 3;
-  @Input() getAgentColor: (agentName: string) => string = () => '#667eea';
+  @Input() getAgentColor: (agentName: string) => string = () => '#FF6200';
 
   @Output() closeModal = new EventEmitter<void>();
   @Output() retryGeneration = new EventEmitter<void>();

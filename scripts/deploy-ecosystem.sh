@@ -88,19 +88,31 @@ setup_python_environment() {
     # Check if virtual environment exists
     if [ ! -d "$VENV_PATH" ]; then
         print_status "Creating Python virtual environment..."
-        python3 -m venv "$VENV_PATH"
-        
-        if [ $? -ne 0 ]; then
-            print_error "Failed to create virtual environment. Please ensure python3-venv is installed."
-            print_error "On Ubuntu/Debian: sudo apt-get install python3-venv"
-            print_error "On macOS: python3 should include venv by default"
-            exit 1
+        if ! python3 -m venv "$VENV_PATH" 2>/dev/null; then
+            if command -v virtualenv &>/dev/null; then
+                print_status "Using virtualenv (venv unavailable)..."
+                virtualenv "$VENV_PATH"
+            elif python3 -m pip install --user virtualenv 2>/dev/null && command -v virtualenv &>/dev/null; then
+                virtualenv "$VENV_PATH"
+            else
+                print_error "Failed to create virtual environment. Install: sudo apt-get install python3-venv"
+                exit 1
+            fi
         fi
+        [ -d "$VENV_PATH/bin" ] && command -v sed &>/dev/null && find "$VENV_PATH/bin" -type f -exec sed -i 's/\r$//' {} \; 2>/dev/null || true
     fi
     
-    # Activate virtual environment and set Python command
-    source "$VENV_PATH/bin/activate"
-    PYTHON_CMD="$VENV_PATH/bin/python"
+    # Activate virtual environment and set Python command (support both Unix and Windows venv layout)
+    if [ -f "$VENV_PATH/bin/activate" ]; then
+        source "$VENV_PATH/bin/activate"
+        PYTHON_CMD="$VENV_PATH/bin/python"
+    elif [ -f "$VENV_PATH/Scripts/activate" ]; then
+        source "$VENV_PATH/Scripts/activate"
+        PYTHON_CMD="$VENV_PATH/Scripts/python.exe"
+    else
+        print_error "Could not find venv activate script in $VENV_PATH"
+        exit 1
+    fi
     
     # Check if boto3 is installed
     if ! $PYTHON_CMD -c "import boto3" 2>/dev/null; then
@@ -1297,7 +1309,7 @@ deploy_infrastructure() {
         
         lambda_args="$lambda_args $AWS_REGION"
         
-        if ! "$package_script" $lambda_args; then
+        if ! bash "$package_script" $lambda_args; then
             print_error "Failed to package and upload $func_name Lambda"
             exit 1
         fi
@@ -1447,7 +1459,7 @@ deploy_lambda_functions() {
         
         lambda_args="$lambda_args $AWS_REGION"
         
-        if "$package_script" $lambda_args; then
+        if bash "$package_script" $lambda_args; then
             print_success "✅ Lambda functions deployed successfully"
         else
             print_warning "⚠️  Lambda deployment failed, but continuing with infrastructure deployment"
@@ -3215,6 +3227,8 @@ generate_ui_config() {
     # Setup Python environment for UI config generation
     setup_python_environment
     
+    # Skip AWS CLI compatibility check (can time out in restricted environments; CloudFormation calls still run)
+    export SKIP_AWS_CLI_CHECK=1
     if $PYTHON_CMD "$config_script" generate --prefix "${STACK_PREFIX}" --suffix "${UNIQUE_ID}" --region "${AWS_REGION}" --profile "${AWS_PROFILE}" --output "${CONFIG_FILE}"; then
         print_success "✅ UI configuration generated successfully"
     else
@@ -4620,6 +4634,13 @@ warmup_agent_runtimes() {
     print_status "Reading agent configurations and sending warmup prompts..."
     print_status "This helps reduce cold start latency for first real requests."
     
+    # Export environment variables before launching the Python warmup subprocess.
+    export STACK_PREFIX
+    export UNIQUE_ID
+    export AWS_REGION
+    export AWS_PROFILE
+    export PROJECT_ROOT
+    
     # Use Python to extract agents and send warmup prompts
     local warmup_result
     warmup_result=$($PYTHON_CMD << 'WARMUP_SCRIPT'
@@ -4793,13 +4814,6 @@ WARMUP_SCRIPT
 )
     
     local exit_code=$?
-    
-    # Export environment variables for the Python script
-    export STACK_PREFIX
-    export UNIQUE_ID
-    export AWS_REGION
-    export AWS_PROFILE
-    export PROJECT_ROOT
     
     if [ "$warmup_result" = "SUCCESS" ]; then
         print_success "✅ Agent runtimes warmed up successfully"

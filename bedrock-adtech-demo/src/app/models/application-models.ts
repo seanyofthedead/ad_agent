@@ -55,6 +55,11 @@ export interface AwsConfig {
   creativesBucket: string;
   creativesDynamoDBTable: string;
   demoLogGroupName?: string;
+  modelPreferences?: {
+    instructionGeneration?: {
+      models?: string[];
+    };
+  };
 }
 
 export interface AgentConfig {

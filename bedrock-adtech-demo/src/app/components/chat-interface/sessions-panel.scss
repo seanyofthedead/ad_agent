@@ -2,7 +2,7 @@
 
 /* Sessions Toggle Button */
 .sessions-toggle {
-  background: linear-gradient(135deg, #6842ff 0%, #491782 100%);
+  background: var(--spark-gradient-primary);
   
   &:hover {
     box-shadow: 0 8px 24px rgba(73, 23, 130, 0.35);
@@ -43,7 +43,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: linear-gradient(135deg, #6842ff 0%, #491782 100%);
+    background: var(--spark-gradient-primary);
     color: white;
     
     h3 {
@@ -95,7 +95,7 @@
     .new-session-button {
       width: 100%;
       padding: 14px 20px;
-      background: linear-gradient(135deg, #6842ff 0%, #491782 100%);
+      background: var(--spark-gradient-primary);
       color: white;
       border: none;
       border-radius: 12px;
@@ -142,7 +142,7 @@
       
       .session-item.current {
         background: linear-gradient(135deg, rgba(104, 66, 255, 0.1) 0%, rgba(73, 23, 130, 0.05) 100%);
-        border: 2px solid #6842ff;
+        border: 2px solid var(--spark-primary);
         cursor: default;
         
         &:hover {
@@ -175,7 +175,7 @@
           left: 0;
           right: 0;
           height: 4px;
-          background: linear-gradient(90deg, #6842ff, #c300e0, #ff6200);
+          background: var(--spark-gradient-heat);
           transform: scaleX(0);
           transition: transform 0.3s ease;
           border-radius: 12px 12px 0 0;
@@ -184,7 +184,7 @@
         &:hover {
           transform: translateY(-2px);
           box-shadow: 0 8px 24px rgba(73, 23, 130, 0.15);
-          border-color: #6842ff;
+          border-color: var(--spark-primary);
           
           &::before {
             transform: scaleX(1);
@@ -197,7 +197,7 @@
         
         &.current {
           background: linear-gradient(135deg, rgba(104, 66, 255, 0.1) 0%, rgba(73, 23, 130, 0.05) 100%);
-          border-color: #6842ff;
+          border-color: var(--spark-primary);
           cursor: default;
           
           &::before {
@@ -211,7 +211,7 @@
         
         .session-icon {
           margin-right: 12px;
-          color: #6842ff;
+          color: var(--spark-primary);
           display: flex;
           align-items: center;
           justify-content: center;

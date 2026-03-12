@@ -47,8 +47,8 @@ Please generate comprehensive system instructions for this agent. The instructio
 Return ONLY the instructions text, no explanations or preamble.`;
   }
 
-  const generatedText = await bedrockService.invokeClaudeOpus(prompt);
-  return generatedText.trim();
+  const result = await bedrockService.invokeInstructionGenerationWithFallback(prompt);
+  return result.text.trim();
 }
 
 /**
@@ -109,7 +109,8 @@ Based on the agent's purpose and capabilities, suggest appropriate visualization
 Select 2-5 most relevant templates for this agent.`;
   }
 
-  const generatedText = await bedrockService.invokeClaudeOpus(prompt, 2000);
+  const result = await bedrockService.invokeInstructionGenerationWithFallback(prompt, 2000);
+  const generatedText = result.text;
 
   const jsonMatch = generatedText.match(/\[[\s\S]*\]/);
   if (jsonMatch) {

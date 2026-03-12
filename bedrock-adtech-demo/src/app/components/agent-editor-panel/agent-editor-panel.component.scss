@@ -7,10 +7,10 @@
 $font-family-ember: "Amazon Ember", "Amazon Ember V2", -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
 // Color variables from frontend-styles.md
-$purple-accent: #6842ff;
-$purple-dark: #491782;
-$purple-gradient-start: #7a42a9;
-$orange-gradient-end: #fda83b;
+$spark-accent: #FF6200;
+$spark-dark: #E55A00;
+$spark-gradient-start: #FFC675;
+$orange-gradient-end: #FFC675;
 $fuchsia-accent: #c300e0;
 
 .agent-editor-panel {
@@ -117,7 +117,7 @@ $fuchsia-accent: #c300e0;
 
     .material-icons {
       font-size: 20px;
-      color: $purple-accent;
+      color: $spark-accent;
     }
 
     .preview-toggle {
@@ -143,21 +143,21 @@ $fuchsia-accent: #c300e0;
 
       &:hover {
         background: #f3f4f6;
-        border-color: rgba($purple-accent, 0.3);
-        color: $purple-accent;
+        border-color: rgba($spark-accent, 0.3);
+        color: $spark-accent;
 
         .material-icons {
-          color: $purple-accent;
+          color: $spark-accent;
         }
       }
 
       &.active {
-        background: rgba($purple-accent, 0.1);
-        border-color: rgba($purple-accent, 0.3);
-        color: $purple-accent;
+        background: rgba($spark-accent, 0.1);
+        border-color: rgba($spark-accent, 0.3);
+        color: $spark-accent;
 
         .material-icons {
-          color: $purple-accent;
+          color: $spark-accent;
         }
       }
     }
@@ -218,8 +218,8 @@ $fuchsia-accent: #c300e0;
 
   &:focus {
     outline: none;
-    border-color: $purple-accent;
-    box-shadow: 0 0 0 3px rgba($purple-accent, 0.15);
+    border-color: $spark-accent;
+    box-shadow: 0 0 0 3px rgba($spark-accent, 0.15);
   }
 
   &.error {
@@ -368,7 +368,7 @@ $fuchsia-accent: #c300e0;
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      background: linear-gradient(135deg, $purple-gradient-start 0%, $orange-gradient-end 100%);
+      background: linear-gradient(135deg, $spark-gradient-start 0%, $orange-gradient-end 100%);
       cursor: pointer;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
       transition: transform 0.2s ease;
@@ -382,7 +382,7 @@ $fuchsia-accent: #c300e0;
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      background: linear-gradient(135deg, $purple-gradient-start 0%, $orange-gradient-end 100%);
+      background: linear-gradient(135deg, $spark-gradient-start 0%, $orange-gradient-end 100%);
       cursor: pointer;
       border: none;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
@@ -504,8 +504,8 @@ $fuchsia-accent: #c300e0;
 
       &:focus {
         outline: none;
-        border-color: $purple-accent;
-        box-shadow: 0 0 0 2px rgba($purple-accent, 0.15);
+        border-color: $spark-accent;
+        box-shadow: 0 0 0 2px rgba($spark-accent, 0.15);
       }
     }
   }
@@ -543,21 +543,21 @@ $fuchsia-accent: #c300e0;
 
   &:hover {
     background: #f9fafb;
-    border-color: rgba($purple-accent, 0.3);
+    border-color: rgba($spark-accent, 0.3);
     transform: translateY(-1px);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   }
 
   &.selected {
-    background: rgba($purple-accent, 0.08);
-    border-color: rgba($purple-accent, 0.4);
+    background: rgba($spark-accent, 0.08);
+    border-color: rgba($spark-accent, 0.4);
 
     .material-icons {
-      color: $purple-accent;
+      color: $spark-accent;
     }
 
     .agent-name {
-      color: $purple-dark;
+      color: $spark-dark;
       font-weight: 500;
     }
   }
@@ -599,11 +599,11 @@ $fuchsia-accent: #c300e0;
   }
 
   &.primary {
-    background: linear-gradient(135deg, $purple-gradient-start 0%, $orange-gradient-end 100%);
+    background: linear-gradient(135deg, $spark-gradient-start 0%, $orange-gradient-end 100%);
     color: white;
 
     &:hover:not(:disabled) {
-      background: linear-gradient(135deg, $orange-gradient-end 0%, $purple-gradient-start 100%);
+      background: linear-gradient(135deg, $orange-gradient-end 0%, $spark-gradient-start 100%);
       transform: translateY(-1px);
       box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
     }
@@ -629,7 +629,7 @@ $fuchsia-accent: #c300e0;
       background: #e5e7eb;
       transform: translateY(-1px);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-      border-color: rgba($purple-accent, 0.2);
+      border-color: rgba($spark-accent, 0.2);
     }
 
     &:active:not(:disabled) {
@@ -751,8 +751,8 @@ $fuchsia-accent: #c300e0;
   .loading-spinner {
     width: 40px;
     height: 40px;
-    border: 3px solid rgba($purple-accent, 0.2);
-    border-top-color: $purple-accent;
+    border: 3px solid rgba($spark-accent, 0.2);
+    border-top-color: $spark-accent;
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
   }
@@ -805,7 +805,7 @@ $fuchsia-accent: #c300e0;
   align-items: center;
   gap: 6px;
   padding: 6px 14px;
-  background: linear-gradient(135deg, $purple-gradient-start 0%, $fuchsia-accent 100%);
+  background: linear-gradient(135deg, $spark-gradient-start 0%, $fuchsia-accent 100%);
   border: none;
   border-radius: 20px;
   font-size: 12px;
@@ -820,7 +820,7 @@ $fuchsia-accent: #c300e0;
   }
 
   &:hover:not(:disabled) {
-    background: linear-gradient(135deg, $fuchsia-accent 0%, $purple-gradient-start 100%);
+    background: linear-gradient(135deg, $fuchsia-accent 0%, $spark-gradient-start 100%);
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba($fuchsia-accent, 0.3);
   }
@@ -852,8 +852,8 @@ $fuchsia-accent: #c300e0;
 
   &:hover:not(:disabled) {
     background: #f3f4f6;
-    border-color: rgba($purple-accent, 0.3);
-    color: $purple-accent;
+    border-color: rgba($spark-accent, 0.3);
+    color: $spark-accent;
   }
 
   &:disabled {
@@ -868,7 +868,7 @@ $fuchsia-accent: #c300e0;
   padding: 16px;
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba($purple-accent, 0.2);
+  border: 1px solid rgba($spark-accent, 0.2);
   border-radius: 16px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
 
@@ -901,8 +901,8 @@ $fuchsia-accent: #c300e0;
 
       &:focus {
         outline: none;
-        border-color: $purple-accent;
-        box-shadow: 0 0 0 3px rgba($purple-accent, 0.15);
+        border-color: $spark-accent;
+        box-shadow: 0 0 0 3px rgba($spark-accent, 0.15);
       }
 
       &::placeholder {
@@ -1003,7 +1003,7 @@ $fuchsia-accent: #c300e0;
   transition: all 0.2s ease;
 
   &:hover {
-    border-color: rgba($purple-accent, 0.3);
+    border-color: rgba($spark-accent, 0.3);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   }
 
@@ -1099,10 +1099,10 @@ $fuchsia-accent: #c300e0;
   width: 36px;
   height: 36px;
   margin-top: 20px;
-  background: rgba($purple-accent, 0.1);
-  border: 1px solid rgba($purple-accent, 0.2);
+  background: rgba($spark-accent, 0.1);
+  border: 1px solid rgba($spark-accent, 0.2);
   border-radius: 10px;
-  color: $purple-accent;
+  color: $spark-accent;
   cursor: pointer;
   transition: all 0.2s ease;
 
@@ -1111,8 +1111,8 @@ $fuchsia-accent: #c300e0;
   }
 
   &:hover:not(:disabled) {
-    background: rgba($purple-accent, 0.15);
-    border-color: rgba($purple-accent, 0.4);
+    background: rgba($spark-accent, 0.15);
+    border-color: rgba($spark-accent, 0.4);
     transform: scale(1.05);
   }
 
@@ -1183,8 +1183,8 @@ $fuchsia-accent: #c300e0;
   align-items: center;
   justify-content: space-between;
   padding: 20px 24px;
-  background: linear-gradient(135deg, rgba($purple-accent, 0.08) 0%, rgba($fuchsia-accent, 0.05) 100%);
-  border-bottom: 1px solid rgba($purple-accent, 0.1);
+  background: linear-gradient(135deg, rgba($spark-accent, 0.08) 0%, rgba($fuchsia-accent, 0.05) 100%);
+  border-bottom: 1px solid rgba($spark-accent, 0.1);
 
   .preview-title {
     display: flex;
@@ -1193,7 +1193,7 @@ $fuchsia-accent: #c300e0;
 
     .material-icons {
       font-size: 28px;
-      color: $purple-accent;
+      color: $spark-accent;
     }
 
     h5 {
@@ -1231,8 +1231,8 @@ $fuchsia-accent: #c300e0;
 
     &:hover {
       background: #f3f4f6;
-      border-color: rgba($purple-accent, 0.3);
-      color: $purple-accent;
+      border-color: rgba($spark-accent, 0.3);
+      color: $spark-accent;
     }
   }
 }
@@ -1242,15 +1242,15 @@ $fuchsia-accent: #c300e0;
   align-items: flex-start;
   gap: 10px;
   padding: 14px 24px;
-  background: rgba($purple-accent, 0.05);
-  border-bottom: 1px solid rgba($purple-accent, 0.1);
+  background: rgba($spark-accent, 0.05);
+  border-bottom: 1px solid rgba($spark-accent, 0.1);
   font-size: 13px;
   color: #4b5563;
   font-family: $font-family-ember;
 
   .material-icons {
     font-size: 18px;
-    color: $purple-accent;
+    color: $spark-accent;
     flex-shrink: 0;
     margin-top: 1px;
   }
@@ -1343,7 +1343,7 @@ $fuchsia-accent: #c300e0;
 
   .material-icons {
     font-size: 20px;
-    color: $purple-accent;
+    color: $spark-accent;
     flex-shrink: 0;
     margin-top: 2px;
   }
@@ -1366,8 +1366,8 @@ $fuchsia-accent: #c300e0;
   }
 
   code {
-    background: rgba($purple-accent, 0.1);
-    color: $purple-dark;
+    background: rgba($spark-accent, 0.1);
+    color: $spark-dark;
     padding: 2px 6px;
     border-radius: 4px;
     font-size: 12px;
@@ -1424,8 +1424,8 @@ $fuchsia-accent: #c300e0;
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  background: rgba($purple-accent, 0.08);
-  border: 1px solid rgba($purple-accent, 0.2);
+  background: rgba($spark-accent, 0.08);
+  border: 1px solid rgba($spark-accent, 0.2);
   border-radius: 20px;
   font-family: $font-family-ember;
   transition: all 0.2s ease;
@@ -1433,7 +1433,7 @@ $fuchsia-accent: #c300e0;
   .tool-name {
     font-size: 13px;
     font-weight: 500;
-    color: $purple-dark;
+    color: $spark-dark;
     font-family: 'Monaco', 'Menlo', monospace;
   }
 
@@ -1444,10 +1444,10 @@ $fuchsia-accent: #c300e0;
     width: 18px;
     height: 18px;
     padding: 0;
-    background: rgba($purple-accent, 0.15);
+    background: rgba($spark-accent, 0.15);
     border: none;
     border-radius: 50%;
-    color: $purple-accent;
+    color: $spark-accent;
     cursor: pointer;
     transition: all 0.2s ease;
 
@@ -1467,8 +1467,8 @@ $fuchsia-accent: #c300e0;
   }
 
   &:hover {
-    border-color: rgba($purple-accent, 0.4);
-    box-shadow: 0 2px 8px rgba($purple-accent, 0.15);
+    border-color: rgba($spark-accent, 0.4);
+    box-shadow: 0 2px 8px rgba($spark-accent, 0.15);
   }
 }
 
@@ -1535,9 +1535,9 @@ $fuchsia-accent: #c300e0;
   }
 
   &:hover:not(:disabled) {
-    background: rgba($purple-accent, 0.08);
-    border-color: rgba($purple-accent, 0.3);
-    color: $purple-accent;
+    background: rgba($spark-accent, 0.08);
+    border-color: rgba($spark-accent, 0.3);
+    color: $spark-accent;
     transform: translateY(-1px);
   }
 
@@ -1563,7 +1563,7 @@ $fuchsia-accent: #c300e0;
     align-items: center;
     gap: 4px;
     padding: 10px 16px;
-    background: linear-gradient(135deg, $purple-gradient-start 0%, $orange-gradient-end 100%);
+    background: linear-gradient(135deg, $spark-gradient-start 0%, $orange-gradient-end 100%);
     border: none;
     border-radius: 20px;
     font-size: 13px;
@@ -1579,9 +1579,9 @@ $fuchsia-accent: #c300e0;
     }
 
     &:hover:not(:disabled) {
-      background: linear-gradient(135deg, $orange-gradient-end 0%, $purple-gradient-start 100%);
+      background: linear-gradient(135deg, $orange-gradient-end 0%, $spark-gradient-start 100%);
       transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba($purple-accent, 0.3);
+      box-shadow: 0 4px 12px rgba($spark-accent, 0.3);
     }
 
     &:disabled {
@@ -1614,7 +1614,7 @@ $fuchsia-accent: #c300e0;
   transition: all 0.2s ease;
 
   &:hover {
-    border-color: rgba($purple-accent, 0.3);
+    border-color: rgba($spark-accent, 0.3);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   }
 
@@ -1646,7 +1646,7 @@ $fuchsia-accent: #c300e0;
     .form-control {
       background: #f9fafb;
       font-family: 'Monaco', 'Menlo', monospace;
-      color: $purple-dark;
+      color: $spark-dark;
     }
   }
 
@@ -1726,7 +1726,7 @@ $fuchsia-accent: #c300e0;
       align-items: center;
       gap: 4px;
       padding: 10px 16px;
-      background: linear-gradient(135deg, $purple-gradient-start 0%, $orange-gradient-end 100%);
+      background: linear-gradient(135deg, $spark-gradient-start 0%, $orange-gradient-end 100%);
       border: none;
       border-radius: 20px;
       font-size: 13px;
@@ -1743,9 +1743,9 @@ $fuchsia-accent: #c300e0;
       }
 
       &:hover:not(:disabled) {
-        background: linear-gradient(135deg, $orange-gradient-end 0%, $purple-gradient-start 100%);
+        background: linear-gradient(135deg, $orange-gradient-end 0%, $spark-gradient-start 100%);
         transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba($purple-accent, 0.3);
+        box-shadow: 0 4px 12px rgba($spark-accent, 0.3);
       }
 
       &:disabled {
@@ -1933,8 +1933,8 @@ $fuchsia-accent: #c300e0;
   align-items: center;
   gap: 8px;
   padding: 12px 14px;
-  background: rgba($purple-accent, 0.08);
-  border: 1px solid rgba($purple-accent, 0.15);
+  background: rgba($spark-accent, 0.08);
+  border: 1px solid rgba($spark-accent, 0.15);
   border-radius: 10px;
   font-size: 12px;
   color: #4b5563;
@@ -1943,12 +1943,12 @@ $fuchsia-accent: #c300e0;
 
   .material-icons {
     font-size: 16px;
-    color: $purple-accent;
+    color: $spark-accent;
   }
 
   code {
-    background: rgba($purple-accent, 0.1);
-    color: $purple-dark;
+    background: rgba($spark-accent, 0.1);
+    color: $spark-dark;
     padding: 2px 6px;
     border-radius: 4px;
     font-size: 11px;
@@ -1972,8 +1972,8 @@ $fuchsia-accent: #c300e0;
 
   &:focus {
     outline: none;
-    border-color: $purple-accent;
-    box-shadow: 0 0 0 3px rgba($purple-accent, 0.2);
+    border-color: $spark-accent;
+    box-shadow: 0 0 0 3px rgba($spark-accent, 0.2);
   }
 
   &::placeholder {
@@ -2121,15 +2121,15 @@ $fuchsia-accent: #c300e0;
 
   .material-icons {
     font-size: 18px;
-    color: $purple-accent;
+    color: $spark-accent;
   }
 
   &:hover:not(:disabled) {
-    background: rgba($purple-accent, 0.08);
-    border-color: rgba($purple-accent, 0.3);
-    color: $purple-dark;
+    background: rgba($spark-accent, 0.08);
+    border-color: rgba($spark-accent, 0.3);
+    color: $spark-dark;
     transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba($purple-accent, 0.15);
+    box-shadow: 0 2px 8px rgba($spark-accent, 0.15);
   }
 
   &:disabled {
@@ -2165,7 +2165,7 @@ $fuchsia-accent: #c300e0;
   transition: all 0.2s ease;
 
   &:hover {
-    border-color: rgba($purple-accent, 0.3);
+    border-color: rgba($spark-accent, 0.3);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   }
 
@@ -2223,7 +2223,7 @@ $fuchsia-accent: #c300e0;
 
     .transport-icon {
       font-size: 20px;
-      color: $purple-accent;
+      color: $spark-accent;
     }
 
     .server-name {
@@ -2235,11 +2235,11 @@ $fuchsia-accent: #c300e0;
 
     .server-transport-badge {
       padding: 3px 10px;
-      background: rgba($purple-accent, 0.1);
+      background: rgba($spark-accent, 0.1);
       border-radius: 12px;
       font-size: 11px;
       font-weight: 500;
-      color: $purple-dark;
+      color: $spark-dark;
       font-family: $font-family-ember;
     }
   }
@@ -2307,11 +2307,11 @@ $fuchsia-accent: #c300e0;
   }
 
   .edit-server-btn:hover:not(:disabled) {
-    background: rgba($purple-accent, 0.1);
-    border-color: rgba($purple-accent, 0.3);
+    background: rgba($spark-accent, 0.1);
+    border-color: rgba($spark-accent, 0.3);
 
     .material-icons {
-      color: $purple-accent;
+      color: $spark-accent;
     }
   }
 
@@ -2424,7 +2424,7 @@ $fuchsia-accent: #c300e0;
 
     .material-icons {
       font-size: 28px;
-      color: $purple-accent;
+      color: $spark-accent;
     }
 
     h5 {
@@ -2462,8 +2462,8 @@ $fuchsia-accent: #c300e0;
 
     &:hover {
       background: #f3f4f6;
-      border-color: rgba($purple-accent, 0.3);
-      color: $purple-accent;
+      border-color: rgba($spark-accent, 0.3);
+      color: $spark-accent;
     }
   }
 }
@@ -2515,7 +2515,7 @@ $fuchsia-accent: #c300e0;
 
     .material-icons {
       font-size: 18px;
-      color: $purple-accent;
+      color: $spark-accent;
     }
   }
 }
@@ -2564,8 +2564,8 @@ $fuchsia-accent: #c300e0;
 
     &:focus {
       outline: none;
-      border-color: $purple-accent;
-      box-shadow: 0 0 0 3px rgba($purple-accent, 0.15);
+      border-color: $spark-accent;
+      box-shadow: 0 0 0 3px rgba($spark-accent, 0.15);
     }
 
     &::placeholder {
@@ -2594,7 +2594,7 @@ $fuchsia-accent: #c300e0;
   input[type="checkbox"] {
     width: 18px;
     height: 18px;
-    accent-color: $purple-accent;
+    accent-color: $spark-accent;
     cursor: pointer;
   }
 }
@@ -2626,17 +2626,17 @@ $fuchsia-accent: #c300e0;
   }
 
   &:hover {
-    border-color: rgba($purple-accent, 0.3);
-    background: rgba($purple-accent, 0.03);
+    border-color: rgba($spark-accent, 0.3);
+    background: rgba($spark-accent, 0.03);
   }
 
   &.selected {
-    border-color: $purple-accent;
-    background: rgba($purple-accent, 0.08);
-    color: $purple-dark;
+    border-color: $spark-accent;
+    background: rgba($spark-accent, 0.08);
+    color: $spark-dark;
 
     .material-icons {
-      color: $purple-accent;
+      color: $spark-accent;
     }
   }
 }
@@ -2651,8 +2651,8 @@ $fuchsia-accent: #c300e0;
 .aws-auth-config {
   margin-top: 12px;
   padding: 12px;
-  background: rgba($purple-accent, 0.05);
-  border: 1px solid rgba($purple-accent, 0.1);
+  background: rgba($spark-accent, 0.05);
+  border: 1px solid rgba($spark-accent, 0.1);
   border-radius: 10px;
 }
 
@@ -2726,7 +2726,7 @@ $fuchsia-accent: #c300e0;
     justify-content: center;
     width: 36px;
     height: 36px;
-    background: linear-gradient(135deg, $purple-gradient-start 0%, $orange-gradient-end 100%);
+    background: linear-gradient(135deg, $spark-gradient-start 0%, $orange-gradient-end 100%);
     border: none;
     border-radius: 10px;
     color: white;
@@ -2739,7 +2739,7 @@ $fuchsia-accent: #c300e0;
     }
 
     &:hover {
-      background: linear-gradient(135deg, $orange-gradient-end 0%, $purple-gradient-start 100%);
+      background: linear-gradient(135deg, $orange-gradient-end 0%, $spark-gradient-start 100%);
       transform: scale(1.05);
     }
   }
@@ -2765,7 +2765,7 @@ $fuchsia-accent: #c300e0;
 
   .env-key {
     font-weight: 600;
-    color: $purple-dark;
+    color: $spark-dark;
     font-family: 'Monaco', 'Menlo', monospace;
   }
 
@@ -2824,7 +2824,7 @@ $fuchsia-accent: #c300e0;
 
   .header-key {
     font-weight: 600;
-    color: $purple-dark;
+    color: $spark-dark;
     font-family: 'Monaco', 'Menlo', monospace;
   }
 
@@ -2882,7 +2882,7 @@ $fuchsia-accent: #c300e0;
     width: 32px;
     height: 32px;
     padding: 0;
-    background: linear-gradient(135deg, #7a42a9 0%, #fda83b 100%);
+    background: var(--spark-gradient-primary);
     border: none;
     border-radius: 8px;
     color: white;
@@ -2895,7 +2895,7 @@ $fuchsia-accent: #c300e0;
     }
 
     &:hover {
-      background: linear-gradient(135deg, #fda83b 0%, #7a42a9 100%);
+      background: linear-gradient(135deg, var(--spark-highlight) 0%, var(--spark-primary) 100%);
       transform: translateY(-1px);
       box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
     }
@@ -2919,8 +2919,8 @@ $fuchsia-accent: #c300e0;
 
   &:focus {
     outline: none;
-    border-color: $purple-accent;
-    box-shadow: 0 0 0 3px rgba($purple-accent, 0.2);
+    border-color: $spark-accent;
+    box-shadow: 0 0 0 3px rgba($spark-accent, 0.2);
   }
 
   &::-webkit-scrollbar {
@@ -2998,15 +2998,15 @@ $fuchsia-accent: #c300e0;
   justify-content: center;
   width: 36px;
   height: 36px;
-  background: rgba($purple-accent, 0.08);
-  border: 1px solid rgba($purple-accent, 0.2);
+  background: rgba($spark-accent, 0.08);
+  border: 1px solid rgba($spark-accent, 0.2);
   border-radius: 10px;
   cursor: pointer;
   transition: all 0.2s ease;
 
   .material-icons {
     font-size: 18px;
-    color: $purple-accent;
+    color: $spark-accent;
   }
 
   .material-icons.spinning {
@@ -3014,8 +3014,8 @@ $fuchsia-accent: #c300e0;
   }
 
   &:hover:not(:disabled) {
-    background: rgba($purple-accent, 0.15);
-    border-color: rgba($purple-accent, 0.4);
+    background: rgba($spark-accent, 0.15);
+    border-color: rgba($spark-accent, 0.4);
     transform: scale(1.05);
   }
 
@@ -3031,7 +3031,7 @@ $fuchsia-accent: #c300e0;
   padding: 0;
   background: #f9fafb;
   border: 1px solid #e5e7eb;
-  border-top: 1px dashed rgba($purple-accent, 0.2);
+  border-top: 1px dashed rgba($spark-accent, 0.2);
   border-radius: 0 0 16px 16px;
   overflow: hidden;
   animation: fadeIn 0.2s ease;
@@ -3067,8 +3067,8 @@ $fuchsia-accent: #c300e0;
   .loading-spinner.small {
     width: 18px;
     height: 18px;
-    border: 2px solid rgba($purple-accent, 0.2);
-    border-top-color: $purple-accent;
+    border: 2px solid rgba($spark-accent, 0.2);
+    border-top-color: $spark-accent;
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
   }
@@ -3205,7 +3205,7 @@ $fuchsia-accent: #c300e0;
   transition: all 0.2s ease;
 
   &:hover {
-    border-color: rgba($purple-accent, 0.2);
+    border-color: rgba($spark-accent, 0.2);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
   }
 
@@ -3216,7 +3216,7 @@ $fuchsia-accent: #c300e0;
 
     .tool-icon {
       font-size: 16px;
-      color: $purple-accent;
+      color: $spark-accent;
     }
 
     .tool-item-name {
@@ -3374,8 +3374,8 @@ $fuchsia-accent: #c300e0;
       }
 
       &:hover:not(:disabled) {
-        background: rgba($purple-accent, 0.08);
-        color: $purple-accent;
+        background: rgba($spark-accent, 0.08);
+        color: $spark-accent;
       }
 
       &:disabled {
@@ -3443,23 +3443,23 @@ $fuchsia-accent: #c300e0;
 
     .check {
       font-size: 16px;
-      color: $purple-accent;
+      color: $spark-accent;
     }
 
     &:hover {
-      background: rgba($purple-accent, 0.06);
+      background: rgba($spark-accent, 0.06);
 
       .material-icons:not(.check) {
-        color: $purple-accent;
+        color: $spark-accent;
       }
     }
 
     &.selected {
-      background: rgba($purple-accent, 0.08);
-      color: $purple-dark;
+      background: rgba($spark-accent, 0.08);
+      color: $spark-dark;
 
       .material-icons:not(.check) {
-        color: $purple-accent;
+        color: $spark-accent;
       }
     }
 
@@ -3477,8 +3477,8 @@ $fuchsia-accent: #c300e0;
   }
 
   &.open .arn-input-wrapper .arn-input {
-    border-color: $purple-accent;
-    box-shadow: 0 0 0 3px rgba($purple-accent, 0.15);
+    border-color: $spark-accent;
+    box-shadow: 0 0 0 3px rgba($spark-accent, 0.15);
   }
 }
 
@@ -3501,8 +3501,8 @@ $fuchsia-accent: #c300e0;
     overflow: hidden;
 
     &:focus-within {
-      border-color: $purple-accent;
-      box-shadow: 0 0 0 3px rgba($purple-accent, 0.15);
+      border-color: $spark-accent;
+      box-shadow: 0 0 0 3px rgba($spark-accent, 0.15);
     }
   }
 
@@ -3550,7 +3550,7 @@ $fuchsia-accent: #c300e0;
 
     &:hover:not(:disabled) {
       background: #f3f4f6;
-      color: $purple-accent;
+      color: $spark-accent;
     }
 
     &:disabled {
@@ -3571,8 +3571,8 @@ $fuchsia-accent: #c300e0;
   }
 
   &.open .combobox-input-wrapper {
-    border-color: $purple-accent;
-    box-shadow: 0 0 0 3px rgba($purple-accent, 0.15);
+    border-color: $spark-accent;
+    box-shadow: 0 0 0 3px rgba($spark-accent, 0.15);
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
   }
@@ -3584,7 +3584,7 @@ $fuchsia-accent: #c300e0;
     right: 0;
     background: rgba(255, 255, 255, 0.98);
     backdrop-filter: blur(20px);
-    border: 1px solid rgba($purple-accent, 0.2);
+    border: 1px solid rgba($spark-accent, 0.2);
     border-top: none;
     border-radius: 0 0 12px 12px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
@@ -3632,22 +3632,22 @@ $fuchsia-accent: #c300e0;
     }
 
     &:hover {
-      background: rgba($purple-accent, 0.06);
+      background: rgba($spark-accent, 0.06);
 
       .option-icon {
-        color: $purple-accent;
+        color: $spark-accent;
       }
     }
 
     &.selected {
-      background: rgba($purple-accent, 0.1);
+      background: rgba($spark-accent, 0.1);
 
       .option-icon {
-        color: $purple-accent;
+        color: $spark-accent;
       }
 
       .option-arn {
-        color: $purple-dark;
+        color: $spark-dark;
         font-weight: 500;
       }
     }
