@@ -2080,6 +2080,7 @@ Example format:
             let responseComplete = false;
             let pendingSseLine = '';
             let emittedVisibleResponse = false;
+            const rawSseDataLines: string[] = [];
             const collectTerminalTexts = (
               payload: any,
               depth: number = 0,
@@ -2160,6 +2161,62 @@ Example format:
               emittedVisibleResponse = true;
               return true;
             };
+            const emitFinalResponseFromRawDataLines = (reason: string): boolean => {
+              if (emittedVisibleResponse) {
+                return false;
+              }
+              const uniqueRawLines = Array.from(
+                new Set(rawSseDataLines.map(line => line.trim()).filter(line => !!line && line !== '[DONE]'))
+              );
+              if (uniqueRawLines.length === 0) {
+                return false;
+              }
+
+              const extractedCandidates: string[] = [];
+              uniqueRawLines.forEach((rawLine) => {
+                if (!rawLine) {
+                  return;
+                }
+                const looksLikeJson = rawLine.startsWith('{') || rawLine.startsWith('[');
+                if (looksLikeJson) {
+                  try {
+                    const parsed = JSON.parse(rawLine);
+                    extractedCandidates.push(...collectTerminalTexts(parsed));
+                    return;
+                  } catch {
+                    // Fall back to plain-text handling when JSON parse fails.
+                  }
+                }
+                extractedCandidates.push(rawLine);
+              });
+
+              const normalizedCandidates = Array.from(
+                new Set(
+                  extractedCandidates
+                    .map(candidate => candidate.trim())
+                    .filter(candidate => !!candidate && candidate !== '[DONE]' && candidate !== '{}')
+                )
+              );
+              const selectedText = normalizedCandidates.find(candidate => !candidate.startsWith('{')) || normalizedCandidates[0];
+              if (!selectedText) {
+                return false;
+              }
+
+              observer.next({
+                type: 'chunk',
+                data: selectedText,
+                timestamp: new Date(),
+                agentName: resolvedAgent.name || resolvedAgent.id,
+                messageType: 'final-response',
+                metadata: {
+                  type: 'final-response',
+                  source: 'agentcore-raw-data-fallback',
+                  reason
+                }
+              });
+              emittedVisibleResponse = true;
+              return true;
+            };
 
             try {
               while (!responseComplete) {
@@ -2180,13 +2237,21 @@ Example format:
                   pendingSseLine = lines.pop() || '';
                 }
                 for (const line of lines) {
+                  const trimmedLine = line.trim();
+                  if (trimmedLine.startsWith('data:')) {
+                    const rawDataLine = trimmedLine.substring(5).trimStart();
+                    if (rawDataLine) {
+                      rawSseDataLines.push(rawDataLine);
+                    }
+                  }
 
-                  if (line.trim().startsWith('data: ')) {
-                    let dataContent = line.substring(6); // Remove 'data: ' prefix
+                  if (trimmedLine.startsWith('data:')) {
+                    let dataContent = trimmedLine.substring(5).trimStart(); // Remove 'data:' prefix (with or without trailing space)
                     // Skip Python object representations and non-JSON data
-                    if (dataContent.includes('<strands.agent.agent.Agent object') ||
-                      dataContent.includes('event_loop_cycle_id') ||
-                      !dataContent.trim().startsWith('{')) {
+                    const isPythonObjectLine = dataContent.includes('<strands.agent.agent.Agent object');
+                    const isEventLoopLine = dataContent.includes('event_loop_cycle_id');
+                    const isJsonObjectLine = dataContent.trim().startsWith('{') || dataContent.trim().startsWith('[');
+                    if (isPythonObjectLine || isEventLoopLine || !isJsonObjectLine) {
                       continue;
                     }
 
@@ -2206,6 +2271,13 @@ Example format:
                       }
 
                       const eventData = JSON.parse(dataContent);
+                      const terminalCandidates = collectTerminalTexts(
+                        eventData?.data?.finalResponse ??
+                        eventData?.finalResponse ??
+                        eventData?.response ??
+                        eventData?.message ??
+                        eventData?.data
+                      );
 
                       // EARLY SUPPRESSION CHECK - before any processing
                       if (eventData.suppress_in_direct_mode === true &&
@@ -2605,7 +2677,10 @@ Example format:
                   }
                 }
               }
-              emitFinalResponseFromAccumulated('stream-end');
+              const emittedFromEndAccumulator = emitFinalResponseFromAccumulated('stream-end');
+              if (!emittedFromEndAccumulator && !emittedVisibleResponse) {
+                emitFinalResponseFromRawDataLines('stream-end-raw-data');
+              }
             } finally {
               reader.releaseLock();
             }

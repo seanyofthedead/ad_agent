@@ -1,0 +1,13 @@
+{
+  "BudgetName": "adagent-monthly-budget",
+  "BudgetLimit": {
+    "Amount": "500",
+    "Unit": "USD"
+  },
+  "TimePeriod": {
+    "Start": "2026-03-12T00:00:00Z",
+    "End": "2087-06-15T00:00:00Z"
+  },
+  "TimeUnit": "MONTHLY",
+  "BudgetType": "COST"
+}

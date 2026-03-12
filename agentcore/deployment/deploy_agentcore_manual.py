@@ -617,6 +617,8 @@ class ManualAgentCoreDeployer:
                         "bedrock:InvokeAgent",
                         "bedrock:InvokeModel",
                         "bedrock:InvokeModelWithResponseStream",
+                        "bedrock:Converse",
+                        "bedrock:ConverseStream",
                         "bedrock:ApplyGuardrail",
                         "bedrock:Retrieve",
                         "bedrock:RetrieveAndGenerate",
@@ -625,6 +627,15 @@ class ManualAgentCoreDeployer:
                         "bedrock:ListDataSources",
                     ],
                     "Resource": ["arn:aws:bedrock:*::*/*", "arn:aws:bedrock:*:*:*",f"arn:aws:bedrock:*:{account_id}:inference-profile/*"],
+                },
+                {
+                    "Sid": "BedrockMarketplaceAccess",
+                    "Effect": "Allow",
+                    "Action": [
+                        "aws-marketplace:ViewSubscriptions",
+                        "aws-marketplace:Subscribe",
+                    ],
+                    "Resource": "*",
                 },
                 {
                     "Sid": "AgentCoreAccess",

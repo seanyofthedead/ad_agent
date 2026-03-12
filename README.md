@@ -72,6 +72,21 @@ The AgentCore deployment model provides cost advantages through:
 
 _We recommend creating a [Budget](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html) through [AWS Cost Explorer](https://aws.amazon.com/aws-cost-management/aws-cost-explorer/) to help manage costs. Prices are subject to change. For full details, refer to the pricing webpage for each AWS service used in this Guidance._
 
+If you use the included `.budget-config.json`, set the budget start date dynamically at creation time so monitoring aligns with the day you create it:
+
+```bash
+today_utc="$(date -u +%Y-%m-%dT00:00:00Z)"
+tmp_budget_file="$(mktemp)"
+jq --arg start "$today_utc" '.TimePeriod.Start = $start' .budget-config.json > "$tmp_budget_file"
+
+aws budgets create-budget \
+  --account-id <your-account-id> \
+  --budget "file://$tmp_budget_file" \
+  --profile <your-aws-profile>
+
+rm -f "$tmp_budget_file"
+```
+
 ### Sample Cost Table 
 
 The following table provides a sample cost breakdown for deploying this Guidance with the default parameters in the US East (N. Virginia) Region for one month.

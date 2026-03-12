@@ -26,10 +26,20 @@ Deployment completed per the AWS Launch Deployment Plan. All validation and test
 
 ## Budget and Cost Monitoring
 
-A budget config file (`.budget-config.json`) is provided. Create the budget with:
+A budget config file (`.budget-config.json`) is provided. Create the budget with a dynamic
+start date (UTC midnight of the day you run the command):
 
 ```bash
-aws budgets create-budget --account-id 292085144804 --budget file://.budget-config.json --profile cursor-cli-user
+today_utc="$(date -u +%Y-%m-%dT00:00:00Z)"
+tmp_budget_file="$(mktemp)"
+jq --arg start "$today_utc" '.TimePeriod.Start = $start' .budget-config.json > "$tmp_budget_file"
+
+aws budgets create-budget \
+  --account-id 292085144804 \
+  --budget "file://$tmp_budget_file" \
+  --profile cursor-cli-user
+
+rm -f "$tmp_budget_file"
 ```
 
 Or create via AWS Console: [AWS Budgets](https://console.aws.amazon.com/billing/home#/budgets)

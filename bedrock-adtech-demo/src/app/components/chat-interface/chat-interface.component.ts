@@ -2747,6 +2747,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
         lastTrace: ''
       }
     };
+    this.logRenderDebugWrite('CREATE', message, { context: 'stream-seed-message' });
 
     // Use immutable array update for better change detection
     //this.addMessageIfNotDuplicate(message, agent, this.getAgentDisplayName(agentType));
@@ -2859,6 +2860,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                     messageType: 'supervisor-to-collaborator'
                   }
                 };
+                this.logRenderDebugWrite('CREATE', supervisorMessage, { context: 'structured-supervisor-to-collaborator' });
 
                 // Track specialist invocations (invoke_specialist / invoke_specialist_with_RAG)
                 const metadata = (event as any).metadata;
@@ -2927,6 +2929,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                       messageType: 'visualization-data'
                     }
                   };
+                  this.logRenderDebugWrite('CREATE', vizMessage, { context: 'structured-visualization-data' });
                   const didAddViz = this.addMessageIfNotDuplicate(vizMessage, agentInMessage);
                   markRenderableMessage(vizMessage, didAddViz);
                   // Trigger change detection
@@ -3007,6 +3010,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                       supervisorAgent: supervisorAgent
                     }
                   };
+                  this.logRenderDebugWrite('CREATE', collaboratorMessage, { context: 'structured-collaborator-response' });
                   console.log('response from collaborator:', event, 'originalPrompt:', originalPrompt?.substring(0, 100))
 
                   const didAddCollaborator = this.addMessageIfNotDuplicate(collaboratorMessage, agentInMessage);
@@ -3051,6 +3055,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                     messageType: messageType
                   }
                 };
+                this.logRenderDebugWrite('CREATE', finalResponseMessage, { context: 'structured-final-response' });
                 const didAddFinalResponse = this.addMessageIfNotDuplicate(finalResponseMessage, agentInMessage);
                 markRenderableMessage(finalResponseMessage, didAddFinalResponse);
 
@@ -3118,6 +3123,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                       lastTrace: ''
                     }
                   };
+                  this.logRenderDebugWrite('CREATE', currentMessage, { context: 'structured-reasoning-create' });
 
                   this.addMessageIfNotDuplicate(currentMessage, agentInMessage)
                   this.updateAgentParticipant(agent);
@@ -3140,6 +3146,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                       thinkingHistory: updatedHistory
                     };
                     existingMessage.text = `${updatedHistory.join('\n')}\n\n_Thinking..._`;
+                    this.logRenderDebugWrite('UPDATE', existingMessage, { context: 'structured-reasoning-update' });
 
                     // Update the reference in currentAgentResponses
                     this.currentAgentResponses.set(agent, existingMessage);
@@ -3213,8 +3220,10 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                           [dataProperty]: visualizationData
                         }
                       };
+                      this.logRenderDebugWrite('CREATE', visualizationMessage, { context: 'structured-generic-visualization-create' });
 
                       this.messages = [...this.messages, visualizationMessage];
+                      this.logRenderDebugWrite('APPEND', visualizationMessage, { context: 'structured-generic-visualization-direct-append', wasAdded: true, duplicate: false });
                       console.log(this.messages)
                       this.updateAgentParticipant(agentInMessage);
                       this.shouldScrollToBottom = true;
@@ -3360,8 +3369,10 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                       [adcpVisualization.dataProperty]: adcpVisualization.data
                     }
                   };
+                  this.logRenderDebugWrite('CREATE', visualizationMessage, { context: 'chunk-collaborator-tool-result-adcp-visualization' });
                   
                   this.messages = [...this.messages, visualizationMessage];
+                  this.logRenderDebugWrite('APPEND', visualizationMessage, { context: 'chunk-collaborator-tool-result-adcp-direct-append', wasAdded: true, duplicate: false });
                   this.updateAgentParticipant(resolvedAgent || agent);
                   
                   // Track visualization for popover display
@@ -3402,6 +3413,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                   metadata: metadata
                 }
               };
+              this.logRenderDebugWrite('CREATE', newMessage, { context: 'chunk-collaborator-response-message' });
 
               const didAddChunkMessage = this.addMessageIfNotDuplicate(newMessage, resolvedAgent || agent);
               markRenderableMessage(newMessage, didAddChunkMessage);
@@ -3433,8 +3445,10 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                     [embeddedViz.dataProperty]: embeddedViz.data
                   }
                 };
+                this.logRenderDebugWrite('CREATE', visualizationMessage, { context: 'chunk-embedded-adcp-visualization' });
                 
                 this.messages = [...this.messages, visualizationMessage];
+                this.logRenderDebugWrite('APPEND', visualizationMessage, { context: 'chunk-embedded-adcp-direct-append', wasAdded: true, duplicate: false });
                 this.updateAgentParticipant(resolvedAgent || agent);
                 markRenderableMessage(visualizationMessage, true);
                 
@@ -3464,6 +3478,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                       messageType: messageType
                     }
                   };
+                  this.logRenderDebugWrite('CREATE', textMessage, { context: 'chunk-embedded-adcp-trailing-text' });
                   const didAddTrailingText = this.addMessageIfNotDuplicate(textMessage, resolvedAgent || agent);
                   markRenderableMessage(textMessage, didAddTrailingText);
                 }
@@ -3491,6 +3506,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                     messageType: messageType
                   }
                 };
+                this.logRenderDebugWrite('CREATE', newMessage, { context: 'chunk-final-response-message' });
                 const didAddFinalChunk = this.addMessageIfNotDuplicate(newMessage, resolvedAgent || agent);
                 markRenderableMessage(newMessage, didAddFinalChunk);
 
@@ -3560,6 +3576,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                   isThinking: false
                 }
               };
+              this.logRenderDebugWrite('UPDATE', errorMessage as Message, { context: 'stream-error-replace-existing' });
 
               // Update the messages array immutably
               this.messages = [
@@ -3604,6 +3621,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
                 messageType: 'stream-complete-fallback'
               }
             };
+            this.logRenderDebugWrite('CREATE', fallbackMessage, { context: 'stream-complete-fallback' });
             this.addMessageIfNotDuplicate(fallbackMessage, agent);
           }
           this.isLoading = false;
@@ -3636,6 +3654,7 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
               isThinking: false
             }
           };
+          this.logRenderDebugWrite('UPDATE', errorMessage as Message, { context: 'stream-startup-error-replace-existing' });
 
           // Update the messages array immutably
           this.messages = [
@@ -3700,32 +3719,33 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
     ].includes(normalizedType);
   }
 
+  private logRenderDebugWrite(_phase: 'CREATE' | 'UPDATE' | 'APPEND', _message: Message, _details: any = {}): void {}
+
   private isMessageRenderableForCompletion(message: Message): boolean {
-    if (!message || message.sender !== 'agent' || message.data?.isWelcomeMessage) {
-      return false;
-    }
-    const messageType = (message.data?.messageType ?? message.type ?? '').toString().toLowerCase();
-    if (this.isNonRenderableEventType(messageType)) {
-      return false;
-    }
-    const text = ((message.text ?? '').toString().trim() || (message.data?.finalResponse ?? '').toString().trim());
-    if (!text) {
-      return false;
-    }
-    const messageClass = (message.data?.messageClass ?? '').toString().toLowerCase();
-    if (messageClass.includes('hidden')) {
-      return false;
-    }
-    if ((message.data?.contentType ?? '').toString().toLowerCase() === 'tool-result') {
-      return false;
-    }
-    if (message.agentName && this.visibilitySettings.hiddenAgents.indexOf(message.agentName) > -1) {
-      return false;
-    }
-    if (messageType && this.visibilitySettings.hiddenMessageTypes.includes(messageType)) {
-      return false;
-    }
-    return true;
+    const exists = !!message;
+    const isAgentSender = message?.sender === 'agent';
+    const isWelcomeMessage = !!message?.data?.isWelcomeMessage;
+    const messageType = (message?.data?.messageType ?? message?.type ?? '').toString().toLowerCase();
+    const isNonRenderableType = this.isNonRenderableEventType(messageType);
+    const text = ((message?.text ?? '').toString().trim() || (message?.data?.finalResponse ?? '').toString().trim());
+    const hasRenderableText = !!text;
+    const messageClass = (message?.data?.messageClass ?? '').toString().toLowerCase();
+    const isHiddenMessageClass = messageClass.includes('hidden');
+    const isToolResultContent = (message?.data?.contentType ?? '').toString().toLowerCase() === 'tool-result';
+    const isHiddenAgent = !!(message?.agentName && this.visibilitySettings.hiddenAgents.indexOf(message.agentName) > -1);
+    const isHiddenMessageType = !!(messageType && this.visibilitySettings.hiddenMessageTypes.includes(messageType));
+
+    const result = exists &&
+      isAgentSender &&
+      !isWelcomeMessage &&
+      !isNonRenderableType &&
+      hasRenderableText &&
+      !isHiddenMessageClass &&
+      !isToolResultContent &&
+      !isHiddenAgent &&
+      !isHiddenMessageType;
+
+    return result;
   }
 
   addMessageIfNotDuplicate(newMessage: Message, agent: EnrichedAgent): boolean {
@@ -3745,6 +3765,12 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
     const isDuplicate = !!duplicateCandidate;
 
     if (isDuplicate) {
+      this.logRenderDebugWrite('APPEND', newMessage, {
+        wasAdded: false,
+        duplicate: true,
+        duplicateOfMessageId: duplicateCandidate?.id,
+        messageType: newMessage.data?.messageType || newMessage.type
+      });
       console.log('[MessagePipeline] duplicate message suppressed', {
         messageId: newMessage.id,
         dedupeKey,
@@ -3757,6 +3783,11 @@ Keep the summary concise but comprehensive, focusing on actionable insights and 
     }
 
     this.messages = [...this.messages, newMessage];
+    this.logRenderDebugWrite('APPEND', newMessage, {
+      wasAdded: true,
+      duplicate: false,
+      messageType: newMessage.data?.messageType || newMessage.type
+    });
     this.updateAgentParticipant(agent);
 
     // Trigger change detection
